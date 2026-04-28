@@ -1,0 +1,13 @@
+{
+  "src": [
+    "pages/Index",
+    "pages/AssetsPage",
+    "pages/BudgetSettingsPage",
+    "pages/CategoryManagePage",
+    "pages/CalendarPage",
+    "pages/SmartBookkeepingPage",
+    "pages/NotificationParseTestPage",
+    "pages/PendingRecordPage",
+    "pages/ConfirmPendingRecordPage"
+  ]
+}

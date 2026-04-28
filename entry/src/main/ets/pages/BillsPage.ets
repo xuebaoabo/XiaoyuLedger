@@ -1,0 +1,1162 @@
+import { promptAction } from '@kit.ArkUI';
+import { CategoryIcon } from '../components/CategoryIcon';
+import { BillGroup, MockData } from '../mock/MockData';
+import { AccountModel } from '../models/AccountModel';
+import { CategoryModel } from '../models/CategoryModel';
+import { LedgerRecord, RecordType } from '../models/RecordModel';
+import { AccountService } from '../services/AccountService';
+import { CategoryService } from '../services/CategoryService';
+import { AppTheme } from '../theme/AppTheme';
+
+// BillsPage 按月份和日期分组展示本地账单。
+@Component
+export struct BillsPage {
+  @Link records: LedgerRecord[];
+  @Link accounts: AccountModel[];
+  @Link categories: CategoryModel[];
+  @State editingRecordId: string = '';
+  @State editType: RecordType = RecordType.Expense;
+  @State editAmountText: string = '';
+  @State editRemarkText: string = '';
+  @State editCategoryId: string = '';
+  @State editAccountId: string = '';
+  @State editYear: number = MockData.getCurrentYear();
+  @State editMonth: number = MockData.getCurrentMonth();
+  @State editDay: number = MockData.getCurrentDay();
+  @State editShowDatePanel: boolean = false;
+  @State editShowAccountPanel: boolean = false;
+  @State viewYear: number = MockData.getCurrentYear();
+  @State viewMonth: number = MockData.getCurrentMonth();
+  @State showViewMonthPanel: boolean = false;
+  @State showFilterPanel: boolean = false;
+  @State searchText: string = '';
+  @State selectedFilterType: string = '全部';
+  @State selectedFilterAccountId: string = '全部';
+  @State selectedFilterCategoryId: string = '全部';
+  @State minAmountText: string = '';
+  @State maxAmountText: string = '';
+  @State startDayText: string = '';
+  @State endDayText: string = '';
+  onRecordUpdated: (record: LedgerRecord) => void = (record: LedgerRecord) => {};
+  onRecordDeleted: (recordId: string) => void = (recordId: string) => {};
+  filterTypes: string[] = ['全部', RecordType.Expense, RecordType.Income, RecordType.Transfer];
+  monthOptions: number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+
+  // toggleFilterPanel 切换账单筛选面板显示状态。
+  toggleFilterPanel(): void {
+    this.showFilterPanel = !this.showFilterPanel;
+    this.showViewMonthPanel = false;
+    this.cancelEdit();
+  }
+
+  // clearFilters 清空账单搜索和高级筛选条件。
+  clearFilters(): void {
+    this.searchText = '';
+    this.selectedFilterType = '全部';
+    this.selectedFilterAccountId = '全部';
+    this.selectedFilterCategoryId = '全部';
+    this.minAmountText = '';
+    this.maxAmountText = '';
+    this.startDayText = '';
+    this.endDayText = '';
+    this.cancelEdit();
+  }
+
+  // changeViewMonth 切换账单页展示月份。
+  changeViewMonth(offset: number): void {
+    let nextMonth = MockData.changeMonth(this.viewYear, this.viewMonth, offset);
+    this.viewYear = nextMonth[0];
+    this.viewMonth = nextMonth[1];
+    this.showViewMonthPanel = false;
+    this.cancelEdit();
+  }
+
+  // toggleViewMonthPanel 切换账单页年月选择面板。
+  toggleViewMonthPanel(): void {
+    this.showViewMonthPanel = !this.showViewMonthPanel;
+    this.showFilterPanel = false;
+    this.cancelEdit();
+  }
+
+  // changeViewYear 切换账单页年月选择面板年份。
+  changeViewYear(offset: number): void {
+    this.viewYear += offset;
+    this.cancelEdit();
+  }
+
+  // selectViewMonth 选择账单页展示月份。
+  selectViewMonth(month: number): void {
+    this.viewMonth = month;
+    this.showViewMonthPanel = false;
+    this.cancelEdit();
+  }
+
+  // selectCurrentViewMonth 快速回到当前年月。
+  selectCurrentViewMonth(): void {
+    this.viewYear = MockData.getCurrentYear();
+    this.viewMonth = MockData.getCurrentMonth();
+    this.showViewMonthPanel = false;
+    this.cancelEdit();
+  }
+
+  // getViewMonthText 返回账单页当前月份文案。
+  getViewMonthText(): string {
+    return this.viewYear.toString() + '年' + this.viewMonth.toString() + '月';
+  }
+
+  // getFilterCategories 返回当前类型下可用于筛选的分类。
+  getFilterCategories(): CategoryModel[] {
+    if (this.selectedFilterType === RecordType.Expense) {
+      return CategoryService.getCategoriesByType(this.categories, RecordType.Expense, false);
+    }
+    if (this.selectedFilterType === RecordType.Income) {
+      return CategoryService.getCategoriesByType(this.categories, RecordType.Income, false);
+    }
+    if (this.selectedFilterType === RecordType.Transfer) {
+      return CategoryService.getCategoriesByType(this.categories, RecordType.Transfer, false);
+    }
+    return CategoryService.getCategoriesByType(this.categories, RecordType.Expense, false)
+      .concat(CategoryService.getCategoriesByType(this.categories, RecordType.Income, false))
+      .concat(CategoryService.getCategoriesByType(this.categories, RecordType.Transfer, false));
+  }
+
+  // getNumberFilter 将输入框文本转换为数字筛选值。
+  getNumberFilter(value: string): number {
+    if (value.trim().length === 0) {
+      return -1;
+    }
+    let numberValue = Number(value);
+    if (isNaN(numberValue)) {
+      return -1;
+    }
+    return numberValue;
+  }
+
+  // getDayFilter 将输入框文本转换为本月日期筛选值。
+  getDayFilter(value: string): number {
+    let dayValue = this.getNumberFilter(value);
+    if (dayValue < 1) {
+      return 0;
+    }
+    let lastDay = new Date(this.viewYear, this.viewMonth, 0).getDate();
+    if (dayValue > lastDay) {
+      return lastDay;
+    }
+    return Math.floor(dayValue);
+  }
+
+  // matchesSearch 判断账单是否命中搜索关键词。
+  matchesSearch(record: LedgerRecord): boolean {
+    let keyword = this.searchText.trim().toLowerCase();
+    if (keyword.length === 0) {
+      return true;
+    }
+    let searchSource = record.remark + ' ' + record.categoryName + ' ' + record.accountName + ' ' +
+      record.merchantName + ' ' + record.type + ' ' + MockData.formatAmount(record.amount);
+    return searchSource.toLowerCase().includes(keyword);
+  }
+
+  // getActiveFilterCount 返回当前生效的搜索和筛选数量。
+  getActiveFilterCount(): number {
+    let count = 0;
+    if (this.searchText.trim().length > 0) {
+      count++;
+    }
+    if (this.selectedFilterType !== '全部') {
+      count++;
+    }
+    if (this.selectedFilterAccountId !== '全部') {
+      count++;
+    }
+    if (this.selectedFilterCategoryId !== '全部') {
+      count++;
+    }
+    if (this.minAmountText.trim().length > 0 || this.maxAmountText.trim().length > 0) {
+      count++;
+    }
+    if (this.startDayText.trim().length > 0 || this.endDayText.trim().length > 0) {
+      count++;
+    }
+    return count;
+  }
+
+  // getVisibleRecords 返回当前月份、搜索和筛选条件下的账单。
+  getVisibleRecords(): LedgerRecord[] {
+    let monthPrefix = MockData.formatDateValue(this.viewYear, this.viewMonth, 1).substring(0, 7);
+    let visibleRecords: LedgerRecord[] = [];
+    let minAmount = this.getNumberFilter(this.minAmountText);
+    let maxAmount = this.getNumberFilter(this.maxAmountText);
+    let startDay = this.getDayFilter(this.startDayText);
+    let endDay = this.getDayFilter(this.endDayText);
+    this.records.forEach((record: LedgerRecord) => {
+      if (record.isDeleted || record.recordTime.substring(0, 7) !== monthPrefix) {
+        return;
+      }
+      if (!this.matchesSearch(record)) {
+        return;
+      }
+      if (this.selectedFilterType !== '全部' && record.type !== this.selectedFilterType) {
+        return;
+      }
+      if (this.selectedFilterAccountId !== '全部' && record.accountId !== this.selectedFilterAccountId) {
+        return;
+      }
+      if (this.selectedFilterCategoryId !== '全部' && record.categoryId !== this.selectedFilterCategoryId) {
+        return;
+      }
+      if (minAmount >= 0 && record.amount < minAmount) {
+        return;
+      }
+      if (maxAmount >= 0 && record.amount > maxAmount) {
+        return;
+      }
+      let recordDay = MockData.parseDatePart(record.recordTime, 2);
+      if (startDay > 0 && recordDay < startDay) {
+        return;
+      }
+      if (endDay > 0 && recordDay > endDay) {
+        return;
+      }
+      visibleRecords.push(record);
+    });
+    return visibleRecords;
+  }
+
+  // getFilterSummary 返回当前筛选条件摘要。
+  getFilterSummary(): string {
+    let count = this.getActiveFilterCount();
+    if (count === 0) {
+      return '全部';
+    }
+    return '筛选 ' + count.toString();
+  }
+
+  // startEdit 开始编辑指定账单。
+  startEdit(record: LedgerRecord): void {
+    this.editingRecordId = record.id;
+    this.editType = record.type;
+    this.editAmountText = MockData.formatAmount(record.amount);
+    this.editRemarkText = record.remark;
+    this.editCategoryId = record.categoryId;
+    this.editAccountId = record.accountId;
+    this.editYear = MockData.parseDatePart(record.recordTime, 0);
+    this.editMonth = MockData.parseDatePart(record.recordTime, 1);
+    this.editDay = MockData.parseDatePart(record.recordTime, 2);
+    this.editShowDatePanel = false;
+    this.editShowAccountPanel = false;
+  }
+
+  // cancelEdit 取消当前账单编辑。
+  cancelEdit(): void {
+    this.editingRecordId = '';
+    this.editShowDatePanel = false;
+    this.editShowAccountPanel = false;
+  }
+
+  // changeEditType 切换编辑中的账单类型。
+  changeEditType(type: RecordType): void {
+    this.editType = type;
+    let categories = CategoryService.getCategoriesByType(this.categories, type, true);
+    if (categories.length > 0) {
+      this.editCategoryId = categories[0].id;
+    }
+  }
+
+  // getEditingRecordIndex 返回当前正在编辑的账单下标。
+  getEditingRecordIndex(): number {
+    let editingIndex = -1;
+    this.records.forEach((record: LedgerRecord, index: number) => {
+      if (record.id === this.editingRecordId) {
+        editingIndex = index;
+      }
+    });
+    return editingIndex;
+  }
+
+  // saveEditingRecord 保存编辑后的账单。
+  saveEditingRecord(): void {
+    let sourceIndex = this.getEditingRecordIndex();
+    let amount = Number(this.editAmountText);
+    if (sourceIndex < 0 || this.editAmountText.trim().length === 0 || isNaN(amount) || amount <= 0 ||
+      this.editCategoryId.length === 0 || this.editAccountId.length === 0) {
+      promptAction.showToast({ message: '请检查金额、分类和账户信息' });
+      return;
+    }
+    let sourceRecord = this.records[sourceIndex];
+    let category = CategoryService.getCategoryById(this.categories, this.editCategoryId, this.editType);
+    let account = AccountService.getAccountById(this.accounts, this.editAccountId);
+    let recordDate = this.getEditDateText();
+    let updatedRecord: LedgerRecord = {
+      id: sourceRecord.id,
+      userId: sourceRecord.userId,
+      type: this.editType,
+      amount: amount,
+      categoryId: category.id,
+      categoryName: category.name,
+      categoryIcon: category.icon,
+      categoryColor: category.color,
+      accountId: account.id,
+      accountName: account.name,
+      merchantName: sourceRecord.merchantName,
+      remark: this.editRemarkText.trim().length === 0 ? category.name : this.editRemarkText.trim(),
+      recordTime: recordDate,
+      source: sourceRecord.source,
+      sourcePendingRecordId: sourceRecord.sourcePendingRecordId,
+      weekDay: MockData.getWeekDay(recordDate),
+      createdAt: sourceRecord.createdAt,
+      updatedAt: MockData.getCurrentDateText() + ' 00:00:00',
+      isDeleted: false,
+      syncStatus: sourceRecord.syncStatus
+    };
+    this.onRecordUpdated(updatedRecord);
+    this.cancelEdit();
+  }
+
+  // deleteEditingRecord 删除当前编辑中的账单。
+  deleteEditingRecord(): void {
+    if (this.editingRecordId.length === 0) {
+      return;
+    }
+    let recordId = this.editingRecordId;
+    this.cancelEdit();
+    this.onRecordDeleted(recordId);
+  }
+
+  // getEditDateText 返回编辑表单选择日期。
+  getEditDateText(): string {
+    return MockData.formatDateValue(this.editYear, this.editMonth, this.editDay);
+  }
+
+  // getEditDateLabel 返回编辑表单日期文案。
+  getEditDateLabel(): string {
+    let dateText = this.getEditDateText();
+    return this.editYear.toString() + '年' + this.editMonth.toString() + '月' +
+      this.editDay.toString() + '日 ' + MockData.getWeekDay(dateText);
+  }
+
+  // changeEditMonth 切换编辑日期面板月份。
+  changeEditMonth(offset: number): void {
+    let nextMonth = MockData.changeMonth(this.editYear, this.editMonth, offset);
+    this.editYear = nextMonth[0];
+    this.editMonth = nextMonth[1];
+    let lastDay = new Date(this.editYear, this.editMonth, 0).getDate();
+    if (this.editDay > lastDay) {
+      this.editDay = lastDay;
+    }
+  }
+
+  // summaryItem 渲染月度汇总中的单个金额。
+  @Builder
+  summaryItem(title: string, amount: number, color: string) {
+    Column() {
+      Text(title)
+        .fontSize(12)
+        .fontColor(AppTheme.colors.secondaryText);
+      Text(MockData.formatAmount(amount))
+        .fontSize(17)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(color)
+        .margin({ top: 6 });
+    }
+    .layoutWeight(1)
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  // filterTypeChip 渲染账单类型筛选项。
+  @Builder
+  filterTypeChip(title: string) {
+    Text(title)
+      .fontSize(13)
+      .fontWeight(this.selectedFilterType === title ? FontWeight.Bold : FontWeight.Regular)
+      .fontColor(this.selectedFilterType === title ? AppTheme.colors.whiteText : AppTheme.colors.normalText)
+      .textAlign(TextAlign.Center)
+      .height(34)
+      .layoutWeight(1)
+      .borderRadius(17)
+      .backgroundColor(this.selectedFilterType === title ? AppTheme.colors.primaryOrange : AppTheme.colors.lightOrangeBackground)
+      .onClick(() => {
+        this.selectedFilterType = title;
+        this.selectedFilterCategoryId = '全部';
+        this.cancelEdit();
+      });
+  }
+
+  // filterAccountChip 渲染账户筛选项。
+  @Builder
+  filterAccountChip(accountId: string, title: string) {
+    Text(title)
+      .fontSize(13)
+      .fontWeight(this.selectedFilterAccountId === accountId ? FontWeight.Bold : FontWeight.Regular)
+      .fontColor(this.selectedFilterAccountId === accountId ? AppTheme.colors.whiteText : AppTheme.colors.normalText)
+      .textAlign(TextAlign.Center)
+      .height(34)
+      .padding({ left: 12, right: 12 })
+      .borderRadius(17)
+      .backgroundColor(this.selectedFilterAccountId === accountId ? AppTheme.colors.primaryOrange : AppTheme.colors.lightOrangeBackground)
+      .margin({ right: 8, bottom: 8 })
+      .onClick(() => {
+        this.selectedFilterAccountId = accountId;
+        this.cancelEdit();
+      });
+  }
+
+  // filterCategoryChip 渲染分类筛选项。
+  @Builder
+  filterCategoryChip(categoryId: string, title: string, icon: string, color: string) {
+    Row() {
+      Text(icon)
+        .fontSize(11)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(AppTheme.colors.titleText)
+        .textAlign(TextAlign.Center)
+        .width(24)
+        .height(24)
+        .borderRadius(12)
+        .backgroundColor(this.selectedFilterCategoryId === categoryId ? AppTheme.colors.whiteText : color);
+      Text(title)
+        .fontSize(13)
+        .fontWeight(this.selectedFilterCategoryId === categoryId ? FontWeight.Bold : FontWeight.Regular)
+        .fontColor(this.selectedFilterCategoryId === categoryId ? AppTheme.colors.whiteText : AppTheme.colors.normalText)
+        .margin({ left: 6 });
+    }
+    .height(34)
+    .padding({ left: 8, right: 12 })
+    .borderRadius(17)
+    .backgroundColor(this.selectedFilterCategoryId === categoryId ? AppTheme.colors.primaryOrange : AppTheme.colors.lightOrangeBackground)
+    .margin({ right: 8, bottom: 8 })
+    .onClick(() => {
+      this.selectedFilterCategoryId = categoryId;
+      this.cancelEdit();
+    });
+  }
+
+  // searchBar 渲染账单搜索输入框。
+  @Builder
+  searchBar() {
+    Row() {
+      Text('搜')
+        .fontSize(13)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(AppTheme.colors.primaryOrange)
+        .textAlign(TextAlign.Center)
+        .width(32)
+        .height(32)
+        .borderRadius(16)
+        .backgroundColor(AppTheme.colors.lightOrangeBackground);
+      TextInput({ text: this.searchText, placeholder: '搜索备注、分类、账户、金额' })
+        .fontSize(14)
+        .fontColor(AppTheme.colors.titleText)
+        .backgroundColor(AppTheme.colors.cardBackground)
+        .layoutWeight(1)
+        .margin({ left: 8 })
+        .onChange((value: string) => {
+          this.searchText = value;
+          this.cancelEdit();
+        });
+      if (this.searchText.trim().length > 0) {
+        Text('清')
+          .fontSize(12)
+          .fontColor(AppTheme.colors.primaryOrange)
+          .textAlign(TextAlign.Center)
+          .width(30)
+          .height(30)
+          .borderRadius(15)
+          .backgroundColor(AppTheme.colors.lightOrangeBackground)
+          .onClick(() => {
+            this.searchText = '';
+            this.cancelEdit();
+          });
+      }
+    }
+    .width('100%')
+    .height(48)
+    .padding({ left: 10, right: 10 })
+    .backgroundColor(AppTheme.colors.cardBackground)
+    .borderRadius(AppTheme.radius.input)
+    .shadow({ radius: 8, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 3 })
+    .margin({ bottom: 14 });
+  }
+
+  // filterPanel 渲染账单筛选面板。
+  @Builder
+  filterPanel() {
+    Column() {
+      Row() {
+        Text('高级筛选')
+          .fontSize(14)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.titleText)
+          .layoutWeight(1);
+        Text('清空')
+          .fontSize(13)
+          .fontColor(AppTheme.colors.primaryOrange)
+          .onClick(() => this.clearFilters());
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+      .margin({ bottom: 10 });
+      Text('类型')
+        .fontSize(13)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(AppTheme.colors.titleText)
+        .width('100%')
+        .margin({ bottom: 8 });
+      Row() {
+        ForEach(this.filterTypes, (title: string) => {
+          this.filterTypeChip(title);
+        }, (title: string) => title)
+      }
+      .width('100%')
+      .padding(3)
+      .backgroundColor(AppTheme.colors.cardBackground)
+      .borderRadius(18)
+      .margin({ bottom: 12 });
+      Text('分类')
+        .fontSize(13)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(AppTheme.colors.titleText)
+        .width('100%')
+        .margin({ bottom: 8 });
+      Flex({ wrap: FlexWrap.Wrap }) {
+        this.filterCategoryChip('全部', '全部分类', '全', AppTheme.colors.lightOrangeBackground);
+        ForEach(this.getFilterCategories(), (category: CategoryModel) => {
+          this.filterCategoryChip(category.id, category.name, category.icon, category.color);
+        }, (category: CategoryModel) => category.id)
+      }
+      .width('100%')
+      .margin({ bottom: 4 });
+      Text('账户')
+        .fontSize(13)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(AppTheme.colors.titleText)
+        .width('100%')
+        .margin({ bottom: 8 });
+      Flex({ wrap: FlexWrap.Wrap }) {
+        this.filterAccountChip('全部', '全部账户');
+        ForEach(this.accounts, (account: AccountModel) => {
+          this.filterAccountChip(account.id, account.name);
+        }, (account: AccountModel) => account.id)
+      }
+      .width('100%')
+      .margin({ bottom: 4 });
+      Text('金额区间')
+        .fontSize(13)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(AppTheme.colors.titleText)
+        .width('100%')
+        .margin({ bottom: 8 });
+      Row() {
+        TextInput({ text: this.minAmountText, placeholder: '最低金额' })
+          .fontSize(13)
+          .fontColor(AppTheme.colors.titleText)
+          .backgroundColor(AppTheme.colors.lightOrangeBackground)
+          .borderRadius(12)
+          .padding({ left: 10, right: 10 })
+          .height(38)
+          .layoutWeight(1)
+          .onChange((value: string) => {
+            this.minAmountText = value;
+            this.cancelEdit();
+          });
+        Text('-')
+          .fontSize(14)
+          .fontColor(AppTheme.colors.secondaryText)
+          .margin({ left: 8, right: 8 });
+        TextInput({ text: this.maxAmountText, placeholder: '最高金额' })
+          .fontSize(13)
+          .fontColor(AppTheme.colors.titleText)
+          .backgroundColor(AppTheme.colors.lightOrangeBackground)
+          .borderRadius(12)
+          .padding({ left: 10, right: 10 })
+          .height(38)
+          .layoutWeight(1)
+          .onChange((value: string) => {
+            this.maxAmountText = value;
+            this.cancelEdit();
+          });
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+      .margin({ bottom: 12 });
+      Text('本月日期范围')
+        .fontSize(13)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(AppTheme.colors.titleText)
+        .width('100%')
+        .margin({ bottom: 8 });
+      Row() {
+        TextInput({ text: this.startDayText, placeholder: '开始日' })
+          .fontSize(13)
+          .fontColor(AppTheme.colors.titleText)
+          .backgroundColor(AppTheme.colors.lightOrangeBackground)
+          .borderRadius(12)
+          .padding({ left: 10, right: 10 })
+          .height(38)
+          .layoutWeight(1)
+          .onChange((value: string) => {
+            this.startDayText = value;
+            this.cancelEdit();
+          });
+        Text('-')
+          .fontSize(14)
+          .fontColor(AppTheme.colors.secondaryText)
+          .margin({ left: 8, right: 8 });
+        TextInput({ text: this.endDayText, placeholder: '结束日' })
+          .fontSize(13)
+          .fontColor(AppTheme.colors.titleText)
+          .backgroundColor(AppTheme.colors.lightOrangeBackground)
+          .borderRadius(12)
+          .padding({ left: 10, right: 10 })
+          .height(38)
+          .layoutWeight(1)
+          .onChange((value: string) => {
+            this.endDayText = value;
+            this.cancelEdit();
+          });
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center);
+    }
+    .width('100%')
+    .padding(14)
+    .backgroundColor(AppTheme.colors.cardBackground)
+    .borderRadius(AppTheme.radius.card)
+    .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+    .margin({ bottom: 16 });
+  }
+
+  // viewMonthChip 渲染账单页月份选择项。
+  @Builder
+  viewMonthChip(month: number) {
+    Text(month.toString() + '月')
+      .fontSize(14)
+      .fontWeight(this.viewMonth === month ? FontWeight.Bold : FontWeight.Regular)
+      .fontColor(this.viewMonth === month ? AppTheme.colors.whiteText : AppTheme.colors.normalText)
+      .textAlign(TextAlign.Center)
+      .height(38)
+      .borderRadius(19)
+      .backgroundColor(this.viewMonth === month ? AppTheme.colors.primaryOrange : AppTheme.colors.lightOrangeBackground)
+      .onClick(() => this.selectViewMonth(month));
+  }
+
+  // viewMonthPanel 渲染账单页年月选择面板。
+  @Builder
+  viewMonthPanel() {
+    Column() {
+      Row() {
+        Text('‹')
+          .fontSize(24)
+          .fontColor(AppTheme.colors.secondaryText)
+          .width(40)
+          .height(34)
+          .textAlign(TextAlign.Center)
+          .onClick(() => this.changeViewYear(-1));
+        Text(this.viewYear.toString() + '年')
+          .fontSize(16)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.titleText)
+          .layoutWeight(1)
+          .textAlign(TextAlign.Center);
+        Text('›')
+          .fontSize(24)
+          .fontColor(AppTheme.colors.secondaryText)
+          .width(40)
+          .height(34)
+          .textAlign(TextAlign.Center)
+          .onClick(() => this.changeViewYear(1));
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+      .margin({ bottom: 12 });
+
+      Grid() {
+        ForEach(this.monthOptions, (month: number) => {
+          GridItem() {
+            this.viewMonthChip(month);
+          }
+        }, (month: number) => month.toString())
+      }
+      .columnsTemplate('1fr 1fr 1fr 1fr')
+      .rowsGap(8)
+      .width('100%');
+
+      Text('回到本月')
+        .fontSize(13)
+        .fontColor(AppTheme.colors.primaryOrange)
+        .textAlign(TextAlign.Center)
+        .height(34)
+        .width('100%')
+        .margin({ top: 10 })
+        .onClick(() => this.selectCurrentViewMonth());
+    }
+    .width('100%')
+    .padding(14)
+    .backgroundColor(AppTheme.colors.cardBackground)
+    .borderRadius(AppTheme.radius.card)
+    .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+    .margin({ bottom: 16 });
+  }
+
+  // recordRow 渲染账单列表中的单条记录。
+  @Builder
+  recordRow(record: LedgerRecord) {
+    Row() {
+      CategoryIcon({
+        icon: record.categoryIcon,
+        name: '',
+        color: record.categoryColor,
+        iconSize: 40
+      })
+      Column() {
+        Text(record.remark)
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(AppTheme.colors.titleText);
+        Text(record.categoryName)
+          .fontSize(12)
+          .fontColor(AppTheme.colors.secondaryText)
+          .margin({ top: 4 });
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
+      .margin({ left: 12 });
+      Column() {
+        Text((record.type === RecordType.Income ? '+' : '-') + MockData.formatAmount(record.amount))
+          .fontSize(15)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(record.type === RecordType.Income ? AppTheme.colors.incomeGreen : AppTheme.colors.expenseOrange);
+        Text('编辑')
+          .fontSize(11)
+          .fontColor(AppTheme.colors.primaryOrange)
+          .margin({ top: 4 });
+      }
+      .alignItems(HorizontalAlign.End);
+    }
+    .width('100%')
+    .padding({ top: 12, bottom: 12 })
+    .alignItems(VerticalAlign.Center)
+    .onClick(() => this.startEdit(record))
+  }
+
+  // editTypeButton 渲染编辑面板的类型切换。
+  @Builder
+  editTypeButton(type: RecordType) {
+    Text(type)
+      .fontSize(13)
+      .fontColor(this.editType === type ? AppTheme.colors.whiteText : AppTheme.colors.normalText)
+      .fontWeight(this.editType === type ? FontWeight.Bold : FontWeight.Regular)
+      .textAlign(TextAlign.Center)
+      .height(32)
+      .layoutWeight(1)
+      .borderRadius(16)
+      .backgroundColor(this.editType === type ? AppTheme.colors.primaryOrange : AppTheme.colors.lightOrangeBackground)
+      .onClick(() => this.changeEditType(type));
+  }
+
+  // editCategoryCell 渲染编辑面板的分类选项。
+  @Builder
+  editCategoryCell(category: CategoryModel) {
+    Column() {
+      CategoryIcon({
+        icon: category.icon,
+        name: category.name,
+        color: category.color,
+        selected: this.editCategoryId === category.id,
+        iconSize: 42
+      })
+    }
+    .height(76)
+    .onClick(() => {
+      this.editCategoryId = category.id;
+    })
+  }
+
+  // editAccountRow 渲染编辑面板账户选项。
+  @Builder
+  editAccountRow(account: AccountModel) {
+    Row() {
+      Text(account.icon)
+        .fontSize(14)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(AppTheme.colors.titleText)
+        .textAlign(TextAlign.Center)
+        .width(32)
+        .height(32)
+        .borderRadius(16)
+        .backgroundColor(account.color);
+      Text(account.name)
+        .fontSize(14)
+        .fontColor(this.editAccountId === account.id ? AppTheme.colors.primaryOrange : AppTheme.colors.normalText)
+        .margin({ left: 8 });
+    }
+    .padding({ left: 12, right: 12, top: 7, bottom: 7 })
+    .borderRadius(17)
+    .backgroundColor(this.editAccountId === account.id ? AppTheme.colors.lightOrangeBackground : AppTheme.colors.cardBackground)
+    .margin({ right: 8, bottom: 8 })
+    .onClick(() => {
+      this.editAccountId = account.id;
+      this.editShowAccountPanel = false;
+    })
+  }
+
+  // editDateCell 渲染编辑面板日期选择项。
+  @Builder
+  editDateCell(day: number) {
+    if (day === 0) {
+      Blank().height(38);
+    } else {
+      Text(day.toString())
+        .fontSize(13)
+        .fontColor(this.editDay === day ? AppTheme.colors.whiteText : AppTheme.colors.titleText)
+        .fontWeight(this.editDay === day ? FontWeight.Bold : FontWeight.Regular)
+        .textAlign(TextAlign.Center)
+        .width(34)
+        .height(34)
+        .borderRadius(17)
+        .backgroundColor(this.editDay === day ? AppTheme.colors.primaryOrange : AppTheme.colors.lightOrangeBackground)
+        .onClick(() => {
+          this.editDay = day;
+          this.editShowDatePanel = false;
+        });
+    }
+  }
+
+  // editDatePanel 渲染编辑面板日期选择器。
+  @Builder
+  editDatePanel() {
+    Column() {
+      Row() {
+        Text('‹')
+          .fontSize(22)
+          .fontColor(AppTheme.colors.secondaryText)
+          .onClick(() => this.changeEditMonth(-1));
+        Text(this.editYear.toString() + '年' + this.editMonth.toString() + '月')
+          .fontSize(14)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.titleText);
+        Text('›')
+          .fontSize(22)
+          .fontColor(AppTheme.colors.secondaryText)
+          .onClick(() => this.changeEditMonth(1));
+      }
+      .width('100%')
+      .height(34)
+      .justifyContent(FlexAlign.SpaceBetween)
+      .alignItems(VerticalAlign.Center);
+      Grid() {
+        ForEach(MockData.getMonthCalendarDays(this.editYear, this.editMonth), (day: number, index: number) => {
+          GridItem() {
+            this.editDateCell(day);
+          }
+        }, (day: number, index: number) => index.toString() + '-' + day.toString())
+      }
+      .columnsTemplate('1fr 1fr 1fr 1fr 1fr 1fr 1fr')
+      .rowsGap(4)
+      .width('100%')
+      .margin({ top: 8 });
+    }
+    .width('100%')
+    .padding({ top: 8, bottom: 8 })
+  }
+
+  // editInfoRow 渲染编辑面板可展开信息行。
+  @Builder
+  editInfoRow(label: string, value: string) {
+    Row() {
+      Text(label)
+        .fontSize(14)
+        .fontColor(AppTheme.colors.normalText);
+      Text(value)
+        .fontSize(14)
+        .fontColor(AppTheme.colors.titleText)
+        .layoutWeight(1)
+        .textAlign(TextAlign.End);
+      Text('›')
+        .fontSize(20)
+        .fontColor(AppTheme.colors.weakText)
+        .margin({ left: 6 });
+    }
+    .width('100%')
+    .height(44)
+    .alignItems(VerticalAlign.Center)
+  }
+
+  // editPanel 渲染账单编辑和删除操作区。
+  @Builder
+  editPanel() {
+    Column() {
+      Row() {
+        this.editTypeButton(RecordType.Expense);
+        this.editTypeButton(RecordType.Income);
+        this.editTypeButton(RecordType.Transfer);
+      }
+      .width('100%')
+      .padding(3)
+      .backgroundColor(AppTheme.colors.cardBackground)
+      .borderRadius(18)
+      .margin({ bottom: 10 });
+
+      Row() {
+        Text('￥')
+          .fontSize(22)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.primaryOrange);
+        TextInput({ text: this.editAmountText, placeholder: '0.00' })
+          .fontSize(24)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.titleText)
+          .backgroundColor(AppTheme.colors.lightOrangeBackground)
+          .borderRadius(12)
+          .padding({ left: 10, right: 10 })
+          .layoutWeight(1)
+          .margin({ left: 8 })
+          .onChange((value: string) => {
+            this.editAmountText = value;
+          });
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+      .margin({ bottom: 10 });
+
+      TextInput({ text: this.editRemarkText, placeholder: '填写备注' })
+        .width('100%')
+        .height(42)
+        .fontSize(14)
+        .fontColor(AppTheme.colors.titleText)
+        .backgroundColor(AppTheme.colors.lightOrangeBackground)
+        .borderRadius(12)
+        .padding({ left: 12, right: 12 })
+        .onChange((value: string) => {
+          this.editRemarkText = value;
+        });
+
+      Grid() {
+        ForEach(CategoryService.getCategoriesByType(this.categories, this.editType, true), (category: CategoryModel) => {
+          GridItem() {
+            this.editCategoryCell(category);
+          }
+        }, (category: CategoryModel) => category.id)
+      }
+      .columnsTemplate('1fr 1fr 1fr 1fr')
+      .rowsGap(6)
+      .width('100%')
+      .margin({ top: 12, bottom: 8 });
+
+      Row() {
+        this.editInfoRow('日期', this.getEditDateLabel());
+      }
+      .onClick(() => {
+        this.editShowDatePanel = !this.editShowDatePanel;
+        this.editShowAccountPanel = false;
+      })
+      if (this.editShowDatePanel) {
+        this.editDatePanel();
+      }
+
+      Row() {
+        this.editInfoRow('账户', AccountService.getAccountById(this.accounts, this.editAccountId).name);
+      }
+      .onClick(() => {
+        this.editShowAccountPanel = !this.editShowAccountPanel;
+        this.editShowDatePanel = false;
+      })
+      if (this.editShowAccountPanel) {
+        Flex({ wrap: FlexWrap.Wrap }) {
+          ForEach(this.accounts, (account: AccountModel) => {
+            this.editAccountRow(account);
+          }, (account: AccountModel) => account.id)
+        }
+        .width('100%')
+        .padding({ top: 8, bottom: 6 });
+      }
+
+      Row() {
+        Button('删除')
+          .height(40)
+          .fontSize(14)
+          .fontColor(AppTheme.colors.warningRed)
+          .backgroundColor('#FFFFEFEF')
+          .borderRadius(14)
+          .layoutWeight(1)
+          .onClick(() => this.deleteEditingRecord());
+        Button('取消')
+          .height(40)
+          .fontSize(14)
+          .fontColor(AppTheme.colors.normalText)
+          .backgroundColor(AppTheme.colors.lightOrangeBackground)
+          .borderRadius(14)
+          .layoutWeight(1)
+          .margin({ left: 8, right: 8 })
+          .onClick(() => this.cancelEdit());
+        Button('保存')
+          .height(40)
+          .fontSize(14)
+          .fontColor(AppTheme.colors.whiteText)
+          .backgroundColor(AppTheme.colors.primaryOrange)
+          .borderRadius(14)
+          .layoutWeight(1)
+          .onClick(() => this.saveEditingRecord());
+      }
+      .width('100%')
+      .margin({ top: 10 });
+    }
+    .width('100%')
+    .padding(14)
+    .backgroundColor(AppTheme.colors.lightOrangeBackground)
+    .borderRadius(AppTheme.radius.card)
+    .margin({ bottom: 10 });
+  }
+
+  // emptyBills 渲染没有账单时的空状态。
+  @Builder
+  emptyBills() {
+    Column() {
+      Text('记')
+        .fontSize(24)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(AppTheme.colors.primaryOrange)
+        .textAlign(TextAlign.Center)
+        .width(58)
+        .height(58)
+        .borderRadius(29)
+        .backgroundColor(AppTheme.colors.lightOrangeBackground);
+      Text('还没有账单')
+        .fontSize(15)
+        .fontColor(AppTheme.colors.secondaryText)
+        .margin({ top: 12 });
+    }
+    .width('100%')
+    .height(190)
+    .justifyContent(FlexAlign.Center)
+    .alignItems(HorizontalAlign.Center)
+  }
+
+  // billGroup 渲染单个日期分组。
+  @Builder
+  billGroup(group: BillGroup) {
+    Column() {
+      Row() {
+        Text(group.dateTitle)
+          .fontSize(16)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.titleText);
+        Text(group.summary)
+          .fontSize(13)
+          .fontColor(AppTheme.colors.expenseOrange);
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.SpaceBetween)
+      .alignItems(VerticalAlign.Center)
+      .margin({ bottom: 6 });
+
+      Column() {
+        ForEach(group.records, (record: LedgerRecord, index: number) => {
+          this.recordRow(record);
+          if (this.editingRecordId === record.id) {
+            this.editPanel();
+          }
+          if (index < group.records.length - 1) {
+            Divider().height(1).color(AppTheme.colors.divider);
+          }
+        }, (record: LedgerRecord) => record.id)
+      }
+      .width('100%')
+      .padding({ left: 14, right: 14 })
+      .backgroundColor(AppTheme.colors.cardBackground)
+      .borderRadius(AppTheme.radius.card)
+      .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 });
+    }
+    .width('100%')
+    .margin({ bottom: 18 })
+  }
+
+  // build 组合账单页面。
+  build() {
+    Column() {
+      Scroll() {
+        Column() {
+          Row() {
+            Text('账单')
+              .fontSize(26)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(AppTheme.colors.titleText);
+            Text(this.getFilterSummary())
+              .fontSize(12)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(AppTheme.colors.primaryOrange)
+              .textAlign(TextAlign.Center)
+              .padding({ left: 12, right: 12 })
+              .height(38)
+              .borderRadius(19)
+              .backgroundColor(AppTheme.colors.lightOrangeBackground)
+              .onClick(() => this.toggleFilterPanel());
+          }
+          .width('100%')
+          .justifyContent(FlexAlign.SpaceBetween)
+          .alignItems(VerticalAlign.Center)
+          .margin({ bottom: 16 });
+
+          this.searchBar();
+
+          if (this.showFilterPanel) {
+            this.filterPanel();
+          }
+
+          Row() {
+            Text('‹')
+              .fontSize(24)
+              .fontColor(AppTheme.colors.secondaryText)
+              .onClick(() => this.changeViewMonth(-1));
+            Text(this.getViewMonthText())
+              .fontSize(17)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(AppTheme.colors.titleText)
+              .onClick(() => this.toggleViewMonthPanel());
+            Text('›')
+              .fontSize(24)
+              .fontColor(AppTheme.colors.secondaryText)
+              .onClick(() => this.changeViewMonth(1));
+          }
+          .width('100%')
+          .justifyContent(FlexAlign.SpaceBetween)
+          .alignItems(VerticalAlign.Center)
+          .padding({ left: 10, right: 10 })
+          .margin({ bottom: 14 });
+
+          Row() {
+            this.summaryItem('支出', MockData.getMonthExpense(this.getVisibleRecords()), AppTheme.colors.expenseOrange);
+            this.summaryItem('收入', MockData.getMonthIncome(this.getVisibleRecords()), AppTheme.colors.incomeGreen);
+            this.summaryItem('结余', MockData.getMonthIncome(this.getVisibleRecords()) - MockData.getMonthExpense(this.getVisibleRecords()), AppTheme.colors.titleText);
+          }
+          .width('100%')
+          .padding(18)
+          .backgroundColor(AppTheme.colors.lightOrangeBackground)
+          .borderRadius(AppTheme.radius.card)
+          .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+          .margin({ bottom: 20 });
+
+          if (this.showViewMonthPanel) {
+            this.viewMonthPanel();
+          }
+
+          if (MockData.getBillGroups(this.getVisibleRecords()).length === 0) {
+            this.emptyBills();
+          } else {
+            ForEach(MockData.getBillGroups(this.getVisibleRecords()), (group: BillGroup) => {
+              this.billGroup(group);
+            }, (group: BillGroup) => group.dateTitle)
+          }
+        }
+        .width('100%')
+        .constraintSize({ minHeight: '100%' })
+        .padding({ left: 18, right: 18, top: 18, bottom: 22 })
+      }
+      .width('100%')
+      .layoutWeight(1)
+      .edgeEffect(EdgeEffect.None)
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(AppTheme.colors.appBackground)
+  }
+}

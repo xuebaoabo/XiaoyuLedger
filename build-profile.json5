@@ -1,0 +1,50 @@
+{
+  "app": {
+    "signingConfigs": [
+      {
+        "name": "default",
+        "type": "HarmonyOS",
+        "material": {
+          "certpath": "C:\\Users\\13959\\.ohos\\config\\default_XiaoyuLedger_G2fGcmzxczhtkpLSYg16Kyf6q1sVs7cdU3B3pPunzEU=.cer",
+          "keyAlias": "debugKey",
+          "keyPassword": "0000001B298BC54197EB632AA9C0249E052E75D9E497689FD086341182F28C1A170337D1118D53828EF53D",
+          "profile": "C:\\Users\\13959\\.ohos\\config\\default_XiaoyuLedger_G2fGcmzxczhtkpLSYg16Kyf6q1sVs7cdU3B3pPunzEU=.p7b",
+          "signAlg": "SHA256withECDSA",
+          "storeFile": "C:\\Users\\13959\\.ohos\\config\\default_XiaoyuLedger_G2fGcmzxczhtkpLSYg16Kyf6q1sVs7cdU3B3pPunzEU=.p12",
+          "storePassword": "0000001B59EF00A498CB04966DE465FA58EF9E5D48F5DC08252AD0A504C36557EAA517C522F6DCABACF03A"
+        }
+      }
+    ],
+    "products": [
+      {
+        "name": "default",
+        "signingConfig": "default",
+        "compatibleSdkVersion": "6.1.0(23)",
+        "targetSdkVersion": "6.1.0(23)",
+        "runtimeOS": "HarmonyOS"
+      }
+    ],
+    "buildModeSet": [
+      {
+        "name": "debug"
+      },
+      {
+        "name": "release"
+      }
+    ]
+  },
+  "modules": [
+    {
+      "name": "entry",
+      "srcPath": "./entry",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default"
+          ]
+        }
+      ]
+    }
+  ]
+}
