@@ -14,7 +14,7 @@ export struct BillsPage {
   @Link records: LedgerRecord[];
   @Link accounts: AccountModel[];
   @Link categories: CategoryModel[];
-  @State editingRecordId: string = '';
+  @Link editingRecordId: string;
   @State editType: RecordType = RecordType.Expense;
   @State editAmountText: string = '';
   @State editRemarkText: string = '';
@@ -37,6 +37,8 @@ export struct BillsPage {
   @State maxAmountText: string = '';
   @State startDayText: string = '';
   @State endDayText: string = '';
+  @Link detailRecordId: string;
+  @State swipedRecordId: string = '';
   onRecordUpdated: (record: LedgerRecord) => void = (record: LedgerRecord) => {};
   onRecordDeleted: (recordId: string) => void = (recordId: string) => {};
   filterTypes: string[] = ['全部', RecordType.Expense, RecordType.Income, RecordType.Transfer];
@@ -47,6 +49,7 @@ export struct BillsPage {
     this.showFilterPanel = !this.showFilterPanel;
     this.showViewMonthPanel = false;
     this.cancelEdit();
+    this.closeSwipeActions();
   }
 
   // clearFilters 清空账单搜索和高级筛选条件。
@@ -60,6 +63,7 @@ export struct BillsPage {
     this.startDayText = '';
     this.endDayText = '';
     this.cancelEdit();
+    this.closeSwipeActions();
   }
 
   // changeViewMonth 切换账单页展示月份。
@@ -69,6 +73,7 @@ export struct BillsPage {
     this.viewMonth = nextMonth[1];
     this.showViewMonthPanel = false;
     this.cancelEdit();
+    this.closeSwipeActions();
   }
 
   // toggleViewMonthPanel 切换账单页年月选择面板。
@@ -76,12 +81,14 @@ export struct BillsPage {
     this.showViewMonthPanel = !this.showViewMonthPanel;
     this.showFilterPanel = false;
     this.cancelEdit();
+    this.closeSwipeActions();
   }
 
   // changeViewYear 切换账单页年月选择面板年份。
   changeViewYear(offset: number): void {
     this.viewYear += offset;
     this.cancelEdit();
+    this.closeSwipeActions();
   }
 
   // selectViewMonth 选择账单页展示月份。
@@ -89,6 +96,7 @@ export struct BillsPage {
     this.viewMonth = month;
     this.showViewMonthPanel = false;
     this.cancelEdit();
+    this.closeSwipeActions();
   }
 
   // selectCurrentViewMonth 快速回到当前年月。
@@ -97,6 +105,7 @@ export struct BillsPage {
     this.viewMonth = MockData.getCurrentMonth();
     this.showViewMonthPanel = false;
     this.cancelEdit();
+    this.closeSwipeActions();
   }
 
   // getViewMonthText 返回账单页当前月份文案。
@@ -233,6 +242,9 @@ export struct BillsPage {
 
   // startEdit 开始编辑指定账单。
   startEdit(record: LedgerRecord): void {
+    this.closeSwipeActions();
+    this.showFilterPanel = false;
+    this.showViewMonthPanel = false;
     this.editingRecordId = record.id;
     this.editType = record.type;
     this.editAmountText = MockData.formatAmount(record.amount);
@@ -246,11 +258,106 @@ export struct BillsPage {
     this.editShowAccountPanel = false;
   }
 
+  // openRecordDetail 打开账单详情视图。
+  openRecordDetail(record: LedgerRecord): void {
+    this.detailRecordId = record.id;
+    this.showFilterPanel = false;
+    this.showViewMonthPanel = false;
+    this.cancelEdit();
+    this.closeSwipeActions();
+  }
+
+  // closeRecordDetail 关闭账单详情视图。
+  closeRecordDetail(): void {
+    this.detailRecordId = '';
+    this.cancelEdit();
+    this.closeSwipeActions();
+  }
+
+  // getDetailRecord 返回当前详情页展示的账单。
+  getDetailRecord(): LedgerRecord | null {
+    let selectedRecord: LedgerRecord | null = null;
+    this.records.forEach((record: LedgerRecord) => {
+      if (!record.isDeleted && record.id === this.detailRecordId) {
+        selectedRecord = record;
+      }
+    });
+    return selectedRecord;
+  }
+
+  // deleteDetailRecord 删除详情页当前账单。
+  deleteDetailRecord(record: LedgerRecord): void {
+    this.detailRecordId = '';
+    this.cancelEdit();
+    this.closeSwipeActions();
+    this.onRecordDeleted(record.id);
+  }
+
+  // getRecordAmountText 返回账单金额展示文案。
+  getRecordAmountText(record: LedgerRecord): string {
+    if (record.type === RecordType.Income) {
+      return '+' + MockData.formatAmount(record.amount);
+    }
+    if (record.type === RecordType.Expense) {
+      return '-' + MockData.formatAmount(record.amount);
+    }
+    return MockData.formatAmount(record.amount);
+  }
+
+  // getRecordAmountColor 返回账单金额颜色。
+  getRecordAmountColor(record: LedgerRecord): string {
+    if (record.type === RecordType.Income) {
+      return AppTheme.colors.incomeGreen;
+    }
+    if (record.type === RecordType.Expense) {
+      return AppTheme.colors.expenseOrange;
+    }
+    return AppTheme.colors.infoBlue;
+  }
+
   // cancelEdit 取消当前账单编辑。
   cancelEdit(): void {
     this.editingRecordId = '';
     this.editShowDatePanel = false;
     this.editShowAccountPanel = false;
+  }
+
+  // handleRecordSwipe 根据横向滑动距离展开或收起账单操作按钮。
+  handleRecordSwipe(recordId: string, offsetX: number): void {
+    if (offsetX < -30) {
+      this.swipedRecordId = recordId;
+      this.cancelEdit();
+      return;
+    }
+    if (offsetX > 20 && this.swipedRecordId === recordId) {
+      this.closeSwipeActions();
+    }
+  }
+
+  // closeSwipeActions 收起当前展开的左滑操作按钮。
+  closeSwipeActions(): void {
+    this.swipedRecordId = '';
+  }
+
+  // handleRecordClick 处理账单行点击，已展开时先收起按钮。
+  handleRecordClick(record: LedgerRecord): void {
+    if (this.swipedRecordId === record.id) {
+      this.closeSwipeActions();
+      return;
+    }
+    this.openRecordDetail(record);
+  }
+
+  // editSwipedRecord 由左滑操作进入账单编辑。
+  editSwipedRecord(record: LedgerRecord): void {
+    this.closeSwipeActions();
+    this.startEdit(record);
+  }
+
+  // deleteSwipedRecord 由左滑操作删除账单。
+  deleteSwipedRecord(record: LedgerRecord): void {
+    this.closeSwipeActions();
+    this.onRecordDeleted(record.id);
   }
 
   // changeEditType 切换编辑中的账单类型。
@@ -271,6 +378,17 @@ export struct BillsPage {
       }
     });
     return editingIndex;
+  }
+
+  // getEditingRecord 返回当前独立编辑页展示的账单。
+  getEditingRecord(): LedgerRecord | null {
+    let selectedRecord: LedgerRecord | null = null;
+    this.records.forEach((record: LedgerRecord) => {
+      if (!record.isDeleted && record.id === this.editingRecordId) {
+        selectedRecord = record;
+      }
+    });
+    return selectedRecord;
   }
 
   // saveEditingRecord 保存编辑后的账单。
@@ -318,7 +436,11 @@ export struct BillsPage {
       return;
     }
     let recordId = this.editingRecordId;
+    if (this.detailRecordId === recordId) {
+      this.detailRecordId = '';
+    }
     this.cancelEdit();
+    this.closeSwipeActions();
     this.onRecordDeleted(recordId);
   }
 
@@ -700,42 +822,219 @@ export struct BillsPage {
   // recordRow 渲染账单列表中的单条记录。
   @Builder
   recordRow(record: LedgerRecord) {
-    Row() {
-      CategoryIcon({
-        icon: record.categoryIcon,
-        name: '',
-        color: record.categoryColor,
-        iconSize: 40
-      })
-      Column() {
-        Text(record.remark)
-          .fontSize(15)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(AppTheme.colors.titleText);
-        Text(record.categoryName)
-          .fontSize(12)
-          .fontColor(AppTheme.colors.secondaryText)
-          .margin({ top: 4 });
-      }
-      .layoutWeight(1)
-      .alignItems(HorizontalAlign.Start)
-      .margin({ left: 12 });
-      Column() {
-        Text((record.type === RecordType.Income ? '+' : '-') + MockData.formatAmount(record.amount))
-          .fontSize(15)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(record.type === RecordType.Income ? AppTheme.colors.incomeGreen : AppTheme.colors.expenseOrange);
+    Stack({ alignContent: Alignment.End }) {
+      Row() {
         Text('编辑')
-          .fontSize(11)
-          .fontColor(AppTheme.colors.primaryOrange)
-          .margin({ top: 4 });
+          .fontSize(13)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.whiteText)
+          .textAlign(TextAlign.Center)
+          .width(62)
+          .height(64)
+          .backgroundColor(AppTheme.colors.primaryOrange)
+          .onClick(() => this.editSwipedRecord(record));
+        Text('删除')
+          .fontSize(13)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.whiteText)
+          .textAlign(TextAlign.Center)
+          .width(62)
+          .height(64)
+          .backgroundColor(AppTheme.colors.warningRed)
+          .onClick(() => this.deleteSwipedRecord(record));
       }
-      .alignItems(HorizontalAlign.End);
+      .height(64)
+      .borderRadius(12)
+      .clip(true);
+
+      Row() {
+        CategoryIcon({
+          icon: record.categoryIcon,
+          name: '',
+          color: record.categoryColor,
+          iconSize: 40
+        })
+        Column() {
+          Text(record.remark)
+            .fontSize(15)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(AppTheme.colors.titleText);
+          Text(record.categoryName)
+            .fontSize(12)
+            .fontColor(AppTheme.colors.secondaryText)
+            .margin({ top: 4 });
+        }
+        .layoutWeight(1)
+        .alignItems(HorizontalAlign.Start)
+        .margin({ left: 12 });
+        Column() {
+          Text(this.getRecordAmountText(record))
+            .fontSize(15)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.getRecordAmountColor(record));
+          Text(this.swipedRecordId === record.id ? '收起' : '详情')
+            .fontSize(11)
+            .fontColor(AppTheme.colors.primaryOrange)
+            .margin({ top: 4 });
+        }
+        .alignItems(HorizontalAlign.End);
+      }
+      .width('100%')
+      .height(64)
+      .padding({ left: 0, right: 0 })
+      .backgroundColor(AppTheme.colors.cardBackground)
+      .translate({ x: this.swipedRecordId === record.id ? -124 : 0, y: 0, z: 0 })
+      .animation({ duration: 160, curve: Curve.EaseOut })
+      .alignItems(VerticalAlign.Center)
+      .onClick(() => this.handleRecordClick(record))
+      .priorityGesture(
+        PanGesture({ direction: PanDirection.Horizontal, distance: 8 })
+          .onActionEnd((event: GestureEvent) => {
+            this.handleRecordSwipe(record.id, event.offsetX);
+          })
+      )
     }
     .width('100%')
-    .padding({ top: 12, bottom: 12 })
+    .height(64)
+    .clip(true)
+  }
+
+  // detailInfoRow 渲染账单详情中的单个字段。
+  @Builder
+  detailInfoRow(label: string, value: string) {
+    Row() {
+      Text(label)
+        .fontSize(14)
+        .fontColor(AppTheme.colors.secondaryText);
+      Text(value.length > 0 ? value : '-')
+        .fontSize(14)
+        .fontColor(AppTheme.colors.titleText)
+        .layoutWeight(1)
+        .textAlign(TextAlign.End)
+        .maxLines(2)
+        .textOverflow({ overflow: TextOverflow.Ellipsis });
+    }
+    .width('100%')
+    .height(42)
     .alignItems(VerticalAlign.Center)
-    .onClick(() => this.startEdit(record))
+  }
+
+  // detailActionBar 渲染账单详情操作按钮。
+  @Builder
+  detailActionBar(record: LedgerRecord) {
+    Row() {
+      Button('删除')
+        .height(46)
+        .fontSize(15)
+        .fontColor(AppTheme.colors.warningRed)
+        .backgroundColor('#FFFFEFEF')
+        .borderRadius(AppTheme.radius.button)
+        .layoutWeight(1)
+        .onClick(() => this.deleteDetailRecord(record));
+      Button('编辑')
+        .height(46)
+        .fontSize(15)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(AppTheme.colors.whiteText)
+        .backgroundColor(AppTheme.colors.primaryOrange)
+        .borderRadius(AppTheme.radius.button)
+        .layoutWeight(1)
+        .margin({ left: 10 })
+        .onClick(() => this.startEdit(record));
+    }
+    .width('100%')
+    .margin({ top: 14 });
+  }
+
+  // recordDetailPage 渲染账单详情页。
+  @Builder
+  recordDetailPage(record: LedgerRecord | null) {
+    Column() {
+      Row() {
+        Text('‹')
+          .fontSize(30)
+          .fontColor(AppTheme.colors.titleText)
+          .width(40)
+          .height(40)
+          .textAlign(TextAlign.Center)
+          .onClick(() => this.closeRecordDetail());
+        Text('账单详情')
+          .fontSize(20)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.titleText)
+          .layoutWeight(1)
+          .textAlign(TextAlign.Center);
+        Blank().width(40);
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+      .margin({ bottom: 16 });
+
+      if (record === null) {
+        this.emptyBills();
+      } else {
+        Scroll() {
+          Column() {
+            Column() {
+              CategoryIcon({
+                icon: record.categoryIcon,
+                name: '',
+                color: record.categoryColor,
+                iconSize: 58
+              })
+              Text(record.remark)
+                .fontSize(18)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(AppTheme.colors.titleText)
+                .margin({ top: 12 });
+              Text(this.getRecordAmountText(record))
+                .fontSize(34)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.getRecordAmountColor(record))
+                .margin({ top: 10 });
+            }
+            .width('100%')
+            .padding(22)
+            .backgroundColor(AppTheme.colors.cardBackground)
+            .borderRadius(AppTheme.radius.heroCard)
+            .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+            .margin({ bottom: 16 });
+
+            Column() {
+              this.detailInfoRow('类型', record.type);
+              Divider().height(1).color(AppTheme.colors.divider);
+              this.detailInfoRow('分类', record.categoryName);
+              Divider().height(1).color(AppTheme.colors.divider);
+              this.detailInfoRow('账户', record.accountName);
+              Divider().height(1).color(AppTheme.colors.divider);
+              this.detailInfoRow('日期', record.recordTime + ' ' + record.weekDay);
+              Divider().height(1).color(AppTheme.colors.divider);
+              this.detailInfoRow('备注', record.remark);
+              Divider().height(1).color(AppTheme.colors.divider);
+              this.detailInfoRow('来源', record.source);
+              Divider().height(1).color(AppTheme.colors.divider);
+              this.detailInfoRow('更新时间', record.updatedAt);
+            }
+            .width('100%')
+            .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+            .backgroundColor(AppTheme.colors.cardBackground)
+            .borderRadius(AppTheme.radius.card)
+            .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 });
+
+            this.detailActionBar(record);
+          }
+          .width('100%')
+          .padding({ bottom: 22 });
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .edgeEffect(EdgeEffect.None)
+      }
+    }
+    .width('100%')
+    .height('100%')
+    .padding({ left: 18, right: 18, top: 18, bottom: 14 })
+    .backgroundColor(AppTheme.colors.appBackground)
   }
 
   // editTypeButton 渲染编辑面板的类型切换。
@@ -1007,6 +1306,88 @@ export struct BillsPage {
     .margin({ bottom: 10 });
   }
 
+  // editRecordPage 渲染独立账单编辑页。
+  @Builder
+  editRecordPage(record: LedgerRecord | null) {
+    Column() {
+      Row() {
+        Text('‹')
+          .fontSize(30)
+          .fontColor(AppTheme.colors.titleText)
+          .width(40)
+          .height(40)
+          .textAlign(TextAlign.Center)
+          .onClick(() => this.cancelEdit());
+        Text('编辑账单')
+          .fontSize(20)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.titleText)
+          .layoutWeight(1)
+          .textAlign(TextAlign.Center);
+        Blank().width(40);
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+      .margin({ bottom: 16 });
+
+      if (record === null) {
+        this.emptyBills();
+      } else {
+        Scroll() {
+          Column() {
+            Row() {
+              Text(record.categoryIcon)
+                .fontSize(18)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(AppTheme.colors.titleText)
+                .textAlign(TextAlign.Center)
+                .width(44)
+                .height(44)
+                .borderRadius(22)
+                .backgroundColor(record.categoryColor);
+              Column() {
+                Text(record.remark)
+                  .fontSize(16)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(AppTheme.colors.titleText)
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis });
+                Text(record.recordTime + ' · ' + record.accountName)
+                  .fontSize(12)
+                  .fontColor(AppTheme.colors.secondaryText)
+                  .margin({ top: 5 });
+              }
+              .layoutWeight(1)
+              .alignItems(HorizontalAlign.Start)
+              .margin({ left: 12 });
+              Text(this.getRecordAmountText(record))
+                .fontSize(17)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.getRecordAmountColor(record));
+            }
+            .width('100%')
+            .padding(16)
+            .backgroundColor(AppTheme.colors.cardBackground)
+            .borderRadius(AppTheme.radius.card)
+            .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+            .margin({ bottom: 16 });
+
+            this.editPanel();
+          }
+          .width('100%')
+          .padding({ bottom: 22 });
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .edgeEffect(EdgeEffect.None)
+      }
+    }
+    .width('100%')
+    .height('100%')
+    .padding({ left: 18, right: 18, top: 18, bottom: 14 })
+    .backgroundColor(AppTheme.colors.appBackground)
+  }
+
   // emptyBills 渲染没有账单时的空状态。
   @Builder
   emptyBills() {
@@ -1052,9 +1433,6 @@ export struct BillsPage {
       Column() {
         ForEach(group.records, (record: LedgerRecord, index: number) => {
           this.recordRow(record);
-          if (this.editingRecordId === record.id) {
-            this.editPanel();
-          }
           if (index < group.records.length - 1) {
             Divider().height(1).color(AppTheme.colors.divider);
           }
@@ -1072,9 +1450,14 @@ export struct BillsPage {
 
   // build 组合账单页面。
   build() {
-    Column() {
-      Scroll() {
-        Column() {
+    if (this.editingRecordId.length > 0) {
+      this.editRecordPage(this.getEditingRecord());
+    } else if (this.detailRecordId.length > 0) {
+      this.recordDetailPage(this.getDetailRecord());
+    } else {
+      Column() {
+        Scroll() {
+          Column() {
           Row() {
             Text('账单')
               .fontSize(26)
@@ -1150,13 +1533,14 @@ export struct BillsPage {
         .width('100%')
         .constraintSize({ minHeight: '100%' })
         .padding({ left: 18, right: 18, top: 18, bottom: 22 })
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .edgeEffect(EdgeEffect.None)
       }
       .width('100%')
-      .layoutWeight(1)
-      .edgeEffect(EdgeEffect.None)
+      .height('100%')
+      .backgroundColor(AppTheme.colors.appBackground)
     }
-    .width('100%')
-    .height('100%')
-    .backgroundColor(AppTheme.colors.appBackground)
   }
 }

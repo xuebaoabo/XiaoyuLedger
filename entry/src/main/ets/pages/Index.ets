@@ -22,6 +22,8 @@ struct Index {
   @State records: LedgerRecord[] = MockData.records;
   @State accounts: AccountModel[] = AccountService.createDefaultAccounts();
   @State categories: CategoryModel[] = CategoryService.createDefaultCategories();
+  @State billsEditingRecordId: string = '';
+  @State billsDetailRecordId: string = '';
   tabsController: TabsController = new TabsController();
 
   // aboutToAppear 进入主页面时加载本地账单、账户和分类。
@@ -68,6 +70,23 @@ struct Index {
   switchTab(index: number): void {
     this.selectedIndex = index;
     this.tabsController.changeIndex(index);
+  }
+
+  // onBackPress 统一处理底部页内部返回，只有最外层首页才交给系统退出。
+  onBackPress(): boolean {
+    if (this.selectedIndex === 1 && this.billsEditingRecordId.length > 0) {
+      this.billsEditingRecordId = '';
+      return true;
+    }
+    if (this.selectedIndex === 1 && this.billsDetailRecordId.length > 0) {
+      this.billsDetailRecordId = '';
+      return true;
+    }
+    if (this.selectedIndex !== 0) {
+      this.switchTab(0);
+      return true;
+    }
+    return false;
   }
 
   // saveRecord 保存新增账单并刷新首页和账单页。
@@ -202,6 +221,8 @@ struct Index {
             records: $records,
             accounts: $accounts,
             categories: $categories,
+            editingRecordId: $billsEditingRecordId,
+            detailRecordId: $billsDetailRecordId,
             onRecordUpdated: (record: LedgerRecord) => this.updateRecord(record),
             onRecordDeleted: (recordId: string) => this.deleteRecord(recordId)
           })
@@ -237,6 +258,7 @@ struct Index {
     .barHeight(78)
     .barMode(BarMode.Fixed)
     .barBackgroundColor(AppTheme.colors.cardBackground)
+    .scrollable(false)
     .animationDuration(160)
     .onChange((index: number) => {
       this.selectedIndex = index;

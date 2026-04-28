@@ -1,11 +1,21 @@
 import { common } from '@kit.AbilityKit';
 import { promptAction, router } from '@kit.ArkUI';
 import { AccountModel, AccountTransferModel } from '../models/AccountModel';
-import { LedgerRecord } from '../models/RecordModel';
+import { LedgerRecord, RecordType } from '../models/RecordModel';
 import { MockData } from '../mock/MockData';
 import { LedgerRepository } from '../repository/LedgerRepository';
 import { AccountService } from '../services/AccountService';
 import { AppTheme } from '../theme/AppTheme';
+
+// AccountFlowItem 描述账户流水中的账单和转账合并展示项。
+interface AccountFlowItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  dateText: string;
+  amount: number;
+  color: string;
+}
 
 // AssetsPage 提供资产总览、账户管理和账户转账记录。
 @Entry
@@ -26,7 +36,8 @@ struct AssetsPage {
   @State transferToAccountId: string = 'acc-bank';
   @State transferAmountText: string = '';
   @State transferRemarkText: string = '';
-  segments: string[] = ['总览', '账户', '转账'];
+  @State selectedFlowAccountId: string = 'acc-cash';
+  segments: string[] = ['总览', '账户', '流水', '转账'];
   accountTypes: string[] = ['现金', '银行卡', '第三方账户', '信用账户', '其他账户'];
   accountIcons: string[] = ['现', '卡', '支', '微', '信', '储', '账', '钱'];
   accountColors: string[] = [
@@ -52,6 +63,7 @@ struct AssetsPage {
       .then((accounts: AccountModel[]) => {
         this.accounts = accounts;
         this.syncTransferAccountSelection();
+        this.syncFlowAccountSelection();
         return AccountService.loadTransfers(context);
       })
       .then((transfers: AccountTransferModel[]) => {
@@ -77,6 +89,17 @@ struct AssetsPage {
     if (this.accounts.length > 1 && (this.getAccountIndex(this.transferToAccountId) < 0 ||
       this.transferToAccountId === this.transferFromAccountId)) {
       this.transferToAccountId = this.getOtherAccountId(this.transferFromAccountId);
+    }
+  }
+
+  // syncFlowAccountSelection 保证账户流水默认选中有效账户。
+  syncFlowAccountSelection(): void {
+    if (this.accounts.length === 0) {
+      this.selectedFlowAccountId = '';
+      return;
+    }
+    if (this.getAccountIndex(this.selectedFlowAccountId) < 0) {
+      this.selectedFlowAccountId = this.accounts[0].id;
     }
   }
 
@@ -107,6 +130,9 @@ struct AssetsPage {
     this.selectedSegment = segment;
     if (segment !== '账户') {
       this.cancelAccountEditor();
+    }
+    if (segment === '流水') {
+      this.syncFlowAccountSelection();
     }
   }
 
@@ -178,6 +204,7 @@ struct AssetsPage {
       .then(() => {
         this.cancelAccountEditor();
         this.syncTransferAccountSelection();
+        this.syncFlowAccountSelection();
         promptAction.showToast({ message: '账户已保存' });
       })
       .catch(() => {
@@ -223,6 +250,7 @@ struct AssetsPage {
       .then(() => {
         this.cancelAccountEditor();
         this.syncTransferAccountSelection();
+        this.syncFlowAccountSelection();
         promptAction.showToast({ message: '账户已删除' });
       })
       .catch(() => {
@@ -345,6 +373,107 @@ struct AssetsPage {
       nextAccounts.push(nextAccount);
     });
     return nextAccounts;
+  }
+
+  // selectFlowAccount 选择账户流水筛选账户。
+  selectFlowAccount(accountId: string): void {
+    this.selectedFlowAccountId = accountId;
+    this.selectedSegment = '流水';
+    this.cancelAccountEditor();
+  }
+
+  // getSelectedFlowAccount 返回当前流水账户。
+  getSelectedFlowAccount(): AccountModel {
+    return AccountService.getAccountById(this.accounts, this.selectedFlowAccountId);
+  }
+
+  // getAccountFlowItems 组合当前账户的账单流水和转账流水。
+  getAccountFlowItems(): AccountFlowItem[] {
+    let items: AccountFlowItem[] = [];
+    this.records.forEach((record: LedgerRecord) => {
+      if (record.isDeleted || record.accountId !== this.selectedFlowAccountId) {
+        return;
+      }
+      if (record.type === RecordType.Transfer) {
+        return;
+      }
+      let amount = 0;
+      if (record.type === RecordType.Income) {
+        amount = record.amount;
+      } else if (record.type === RecordType.Expense) {
+        amount = -record.amount;
+      }
+      let item: AccountFlowItem = {
+        id: 'record-' + record.id,
+        title: record.remark,
+        subtitle: record.recordTime + ' · ' + record.categoryName,
+        dateText: record.recordTime,
+        amount: amount,
+        color: record.categoryColor
+      };
+      items.push(item);
+    });
+    this.transfers.forEach((transfer: AccountTransferModel) => {
+      if (transfer.fromAccountId !== this.selectedFlowAccountId && transfer.toAccountId !== this.selectedFlowAccountId) {
+        return;
+      }
+      let isOut = transfer.fromAccountId === this.selectedFlowAccountId;
+      let item: AccountFlowItem = {
+        id: 'transfer-' + transfer.id,
+        title: isOut ? '转出到' + transfer.toAccountName : '转入自' + transfer.fromAccountName,
+        subtitle: transfer.transferDate + ' · ' + transfer.remark,
+        dateText: transfer.transferDate,
+        amount: isOut ? -transfer.amount : transfer.amount,
+        color: AppTheme.colors.lightOrangeBackground
+      };
+      items.push(item);
+    });
+    items.sort((left: AccountFlowItem, right: AccountFlowItem) => right.dateText.localeCompare(left.dateText));
+    return items;
+  }
+
+  // getFlowIncome 汇总当前账户流水收入。
+  getFlowIncome(): number {
+    let total = 0;
+    this.getAccountFlowItems().forEach((item: AccountFlowItem) => {
+      if (item.amount > 0) {
+        total += item.amount;
+      }
+    });
+    return total;
+  }
+
+  // getFlowExpense 汇总当前账户流水支出。
+  getFlowExpense(): number {
+    let total = 0;
+    this.getAccountFlowItems().forEach((item: AccountFlowItem) => {
+      if (item.amount < 0) {
+        total += Math.abs(item.amount);
+      }
+    });
+    return total;
+  }
+
+  // getFlowAmountText 返回流水金额文案。
+  getFlowAmountText(amount: number): string {
+    if (amount > 0) {
+      return '+' + MockData.formatAmount(amount);
+    }
+    if (amount < 0) {
+      return '-' + MockData.formatAmount(Math.abs(amount));
+    }
+    return MockData.formatAmount(amount);
+  }
+
+  // getFlowAmountColor 返回流水金额颜色。
+  getFlowAmountColor(amount: number): string {
+    if (amount > 0) {
+      return AppTheme.colors.incomeGreen;
+    }
+    if (amount < 0) {
+      return AppTheme.colors.expenseOrange;
+    }
+    return AppTheme.colors.secondaryText;
   }
 
   // segmentButton 渲染资产页顶部分段按钮。
@@ -734,6 +863,135 @@ struct AssetsPage {
     .alignItems(VerticalAlign.Center)
   }
 
+  // flowAccountChip 渲染流水账户筛选项。
+  @Builder
+  flowAccountChip(account: AccountModel) {
+    Row() {
+      Text(account.icon)
+        .fontSize(12)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(AppTheme.colors.titleText)
+        .textAlign(TextAlign.Center)
+        .width(28)
+        .height(28)
+        .borderRadius(14)
+        .backgroundColor(this.selectedFlowAccountId === account.id ? AppTheme.colors.whiteText : account.color);
+      Text(account.name)
+        .fontSize(13)
+        .fontWeight(this.selectedFlowAccountId === account.id ? FontWeight.Bold : FontWeight.Regular)
+        .fontColor(this.selectedFlowAccountId === account.id ? AppTheme.colors.whiteText : AppTheme.colors.normalText)
+        .margin({ left: 7 });
+    }
+    .height(38)
+    .padding({ left: 8, right: 12 })
+    .borderRadius(19)
+    .backgroundColor(this.selectedFlowAccountId === account.id ? AppTheme.colors.primaryOrange : AppTheme.colors.lightOrangeBackground)
+    .margin({ right: 8, bottom: 8 })
+    .onClick(() => this.selectFlowAccount(account.id));
+  }
+
+  // flowSummaryItem 渲染账户流水汇总项。
+  @Builder
+  flowSummaryItem(title: string, amount: number, color: string) {
+    Column() {
+      Text(title)
+        .fontSize(12)
+        .fontColor(AppTheme.colors.secondaryText);
+      Text(MockData.formatAmount(amount))
+        .fontSize(16)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(color)
+        .margin({ top: 5 });
+    }
+    .layoutWeight(1)
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  // accountFlowRow 渲染账户流水单条记录。
+  @Builder
+  accountFlowRow(item: AccountFlowItem) {
+    Row() {
+      Text(item.title.substring(0, 1))
+        .fontSize(14)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(AppTheme.colors.titleText)
+        .textAlign(TextAlign.Center)
+        .width(38)
+        .height(38)
+        .borderRadius(19)
+        .backgroundColor(item.color);
+      Column() {
+        Text(item.title)
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(AppTheme.colors.titleText)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis });
+        Text(item.subtitle)
+          .fontSize(12)
+          .fontColor(AppTheme.colors.secondaryText)
+          .margin({ top: 4 })
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis });
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
+      .margin({ left: 12 });
+      Text(this.getFlowAmountText(item.amount))
+        .fontSize(15)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(this.getFlowAmountColor(item.amount));
+    }
+    .width('100%')
+    .padding({ top: 12, bottom: 12 })
+    .alignItems(VerticalAlign.Center)
+  }
+
+  // accountFlowPanel 渲染账户流水列表。
+  @Builder
+  accountFlowPanel() {
+    Column() {
+      Text('账户流水')
+        .fontSize(18)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(AppTheme.colors.titleText)
+        .width('100%')
+        .margin({ bottom: 12 });
+      Flex({ wrap: FlexWrap.Wrap }) {
+        ForEach(this.accounts, (account: AccountModel) => {
+          this.flowAccountChip(account);
+        }, (account: AccountModel) => account.id)
+      }
+      .width('100%')
+      .margin({ bottom: 10 });
+      Row() {
+        this.flowSummaryItem('流入', this.getFlowIncome(), AppTheme.colors.incomeGreen);
+        this.flowSummaryItem('流出', this.getFlowExpense(), AppTheme.colors.expenseOrange);
+        this.flowSummaryItem('余额', this.getSelectedFlowAccount().balance, AppTheme.colors.titleText);
+      }
+      .width('100%')
+      .padding(14)
+      .backgroundColor(AppTheme.colors.lightOrangeBackground)
+      .borderRadius(AppTheme.radius.card)
+      .margin({ bottom: 10 });
+      if (this.getAccountFlowItems().length === 0) {
+        this.emptyPanel('还没有账户流水');
+      } else {
+        ForEach(this.getAccountFlowItems(), (item: AccountFlowItem, index: number) => {
+          this.accountFlowRow(item);
+          if (index < this.getAccountFlowItems().length - 1) {
+            Divider().height(1).color(AppTheme.colors.divider);
+          }
+        }, (item: AccountFlowItem) => item.id)
+      }
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: 16, bottom: 10 })
+    .backgroundColor(AppTheme.colors.cardBackground)
+    .borderRadius(AppTheme.radius.card)
+    .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 });
+  }
+
   // emptyPanel 渲染空状态。
   @Builder
   emptyPanel(text: string) {
@@ -932,6 +1190,8 @@ struct AssetsPage {
             }
           } else if (this.selectedSegment === '账户') {
             this.accountListPanel(true);
+          } else if (this.selectedSegment === '流水') {
+            this.accountFlowPanel();
           } else {
             this.transferForm();
             this.transferListPanel();
