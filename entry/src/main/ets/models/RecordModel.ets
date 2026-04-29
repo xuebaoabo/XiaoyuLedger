@@ -26,6 +26,8 @@ export interface LedgerRecord {
   accountName: string;
   merchantName: string;
   remark: string;
+  tagIds: string[];
+  tagNames: string;
   recordTime: string;
   source: string;
   sourcePendingRecordId: string;

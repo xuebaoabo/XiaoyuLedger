@@ -1,5 +1,4 @@
 import { common } from '@kit.AbilityKit';
-import { promptAction, router } from '@kit.ArkUI';
 import { AccountModel } from '../models/AccountModel';
 import { CategoryModel } from '../models/CategoryModel';
 import { PendingRecord, PendingRecordType } from '../models/PendingRecord';
@@ -33,7 +32,7 @@ struct ConfirmPendingRecordPage {
 
   // aboutToAppear 加载当前编辑的待确认账单、分类和账户。
   aboutToAppear(): void {
-    let context = getContext(this) as common.UIAbilityContext;
+    let context = this.getAbilityContext();
     CategoryService.loadCategories(context)
       .then((categories: CategoryModel[]) => {
         this.categories = categories;
@@ -69,6 +68,24 @@ struct ConfirmPendingRecordPage {
     }
   }
 
+  // showPageToast 使用当前页面上下文展示提示，避免使用已废弃的模块级 API。
+  showPageToast(message: string): void {
+    try {
+      this.getUIContext().getPromptAction().showToast({ message: message });
+    } catch (error) {
+    }
+  }
+
+  // backPage 使用当前页面上下文返回上一页，避免使用已废弃的模块级 API。
+  backPage(): void {
+    this.getUIContext().getRouter().back();
+  }
+
+  // getAbilityContext 返回当前页面所在 Ability 上下文。
+  getAbilityContext(): common.UIAbilityContext {
+    return this.getUIContext().getHostContext() as common.UIAbilityContext;
+  }
+
   // commitRecord 执行待确认账单更新和保存。
   commitRecord(sourceRecord: PendingRecord, amount: number): void {
     let category = this.getSelectedCategory();
@@ -98,13 +115,13 @@ struct ConfirmPendingRecordPage {
       isDeleted: false
     };
     PendingRecordService.updatePendingRecord(updatedRecord);
-    PendingRecordService.savePendingRecord(updatedRecord.id, getContext(this) as common.UIAbilityContext)
+    PendingRecordService.savePendingRecord(updatedRecord.id, this.getAbilityContext())
       .then((success: boolean) => {
         if (success) {
-          promptAction.showToast({ message: '已保存到账本' });
-          router.back();
+          this.showPageToast('已保存到账本');
+          this.backPage();
         } else {
-          promptAction.showToast({ message: '保存失败，请稍后再试' });
+          this.showPageToast('保存失败，请稍后再试');
         }
       });
   }
@@ -214,7 +231,7 @@ struct ConfirmPendingRecordPage {
             .width(40)
             .height(40)
             .textAlign(TextAlign.Center)
-            .onClick(() => router.back());
+            .onClick(() => this.backPage());
           Text('确认账单')
             .fontSize(20)
             .fontWeight(FontWeight.Bold)
@@ -348,7 +365,7 @@ struct ConfirmPendingRecordPage {
                 let sourceRecord = PendingRecordService.getPendingRecordById(this.pendingId);
                 let amount = Number(this.amountText);
                 if (sourceRecord === null || this.amountText.trim().length === 0 || isNaN(amount) || amount <= 0) {
-                  promptAction.showToast({ message: '请检查金额信息' });
+                  this.showPageToast('请检查金额信息');
                   return;
                 }
                 let confirmedRecord: PendingRecord = sourceRecord;

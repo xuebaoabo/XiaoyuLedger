@@ -1,5 +1,5 @@
 import { common } from '@kit.AbilityKit';
-import { promptAction, router } from '@kit.ArkUI';
+import { PageUi } from './PageUi';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { CategoryModel } from '../models/CategoryModel';
 import { LedgerRecord, RecordType } from '../models/RecordModel';
@@ -36,7 +36,7 @@ struct CategoryManagePage {
 
   // aboutToAppear 进入分类管理页时加载分类和账单。
   aboutToAppear(): void {
-    let context = getContext(this) as common.UIAbilityContext;
+    let context = PageUi.getAbilityContext(this.getUIContext());
     CategoryService.loadCategories(context)
       .then((categories: CategoryModel[]) => {
         this.categories = categories;
@@ -46,7 +46,7 @@ struct CategoryManagePage {
         this.records = records;
       })
       .catch(() => {
-        promptAction.showToast({ message: '分类数据加载失败' });
+        PageUi.showToast(this.getUIContext(), '分类数据加载失败');
       });
   }
 
@@ -114,7 +114,7 @@ struct CategoryManagePage {
   saveCategory(): void {
     let categoryName = this.categoryNameText.trim();
     if (categoryName.length === 0) {
-      promptAction.showToast({ message: '请输入分类名称' });
+      PageUi.showToast(this.getUIContext(), '请输入分类名称');
       return;
     }
     let nextCategories: CategoryModel[] = [];
@@ -155,12 +155,12 @@ struct CategoryManagePage {
       return;
     }
     if (CategoryService.isCategoryUsed(this.records, this.editingCategoryId)) {
-      promptAction.showToast({ message: '已有账单使用的分类暂不能删除' });
+      PageUi.showToast(this.getUIContext(), '已有账单使用的分类暂不能删除');
       return;
     }
     let sourceCategory = CategoryService.getCategoryById(this.categories, this.editingCategoryId, this.selectedType);
     if (this.getTypeCategories().length <= 1 || (sourceCategory.isEnabled && this.getEnabledCount(sourceCategory.type) <= 1)) {
-      promptAction.showToast({ message: '至少保留一个可用分类' });
+      PageUi.showToast(this.getUIContext(), '至少保留一个可用分类');
       return;
     }
     let nextCategories = this.categories.filter((category: CategoryModel) => category.id !== this.editingCategoryId);
@@ -171,7 +171,7 @@ struct CategoryManagePage {
   // toggleCategoryEnabled 切换分类启停状态。
   toggleCategoryEnabled(category: CategoryModel): void {
     if (category.isEnabled && this.getEnabledCount(category.type) <= 1) {
-      promptAction.showToast({ message: '至少保留一个启用分类' });
+      PageUi.showToast(this.getUIContext(), '至少保留一个启用分类');
       return;
     }
     let nextCategories: CategoryModel[] = [];
@@ -239,12 +239,12 @@ struct CategoryManagePage {
   // persistCategories 保存分类并刷新页面状态。
   persistCategories(categories: CategoryModel[], successMessage: string): void {
     this.categories = categories;
-    CategoryService.saveCategories(getContext(this) as common.UIAbilityContext, categories)
+    CategoryService.saveCategories(PageUi.getAbilityContext(this.getUIContext()), categories)
       .then(() => {
-        promptAction.showToast({ message: successMessage });
+        PageUi.showToast(this.getUIContext(), successMessage);
       })
       .catch(() => {
-        promptAction.showToast({ message: '分类保存失败' });
+        PageUi.showToast(this.getUIContext(), '分类保存失败');
       });
   }
 
@@ -497,7 +497,7 @@ struct CategoryManagePage {
               .width(40)
               .height(40)
               .textAlign(TextAlign.Center)
-              .onClick(() => router.back());
+              .onClick(() => PageUi.back(this.getUIContext()));
             Text('分类管理')
               .fontSize(20)
               .fontWeight(FontWeight.Bold)

@@ -1,11 +1,16 @@
-import { promptAction } from '@kit.ArkUI';
+import { common } from '@kit.AbilityKit';
+import { PageUi } from './PageUi';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { AccountModel } from '../models/AccountModel';
 import { CategoryModel } from '../models/CategoryModel';
+import { RecordTemplateModel } from '../models/RecordTemplateModel';
+import { RecordTagModel } from '../models/RecordTagModel';
 import { LedgerRecord, RecordType, SyncStatus } from '../models/RecordModel';
 import { MockData } from '../mock/MockData';
 import { AccountService } from '../services/AccountService';
 import { CategoryService } from '../services/CategoryService';
+import { RecordTemplateService } from '../services/RecordTemplateService';
+import { RecordTagService } from '../services/RecordTagService';
 import { AppTheme } from '../theme/AppTheme';
 
 // AddRecordPage 提供本地记账新增交互。
@@ -23,6 +28,9 @@ export struct AddRecordPage {
   @State selectedDay: number = MockData.getCurrentDay();
   @State showDatePanel: boolean = false;
   @State showAccountPanel: boolean = false;
+  @State templates: RecordTemplateModel[] = [];
+  @State tags: RecordTagModel[] = [];
+  @State selectedTagIds: string[] = [];
   onBack: () => void = () => {};
   onRecordSaved: (record: LedgerRecord) => void = (record: LedgerRecord) => {};
   recordTypes: RecordType[] = [RecordType.Expense, RecordType.Income, RecordType.Transfer];
@@ -30,6 +38,31 @@ export struct AddRecordPage {
   // aboutToAppear 进入记账页时同步默认分类和账户。
   aboutToAppear(): void {
     this.ensureSelectedOptions();
+    this.loadTemplates();
+    this.loadTags();
+  }
+
+  // loadTemplates 从本地存储加载账单模板。
+  loadTemplates(): void {
+    RecordTemplateService.loadTemplates(PageUi.getAbilityContext(this.getUIContext()))
+      .then((templates: RecordTemplateModel[]) => {
+        this.templates = templates;
+      })
+      .catch(() => {
+        PageUi.showToast(this.getUIContext(), '模板加载失败');
+      });
+  }
+
+  // loadTags 从本地存储加载账单标签。
+  loadTags(): void {
+    RecordTagService.loadTags(PageUi.getAbilityContext(this.getUIContext()))
+      .then((tags: RecordTagModel[]) => {
+        this.tags = tags;
+        this.selectedTagIds = RecordTagService.normalizeSelectedTagIds(tags, this.selectedTagIds);
+      })
+      .catch(() => {
+        PageUi.showToast(this.getUIContext(), '标签加载失败');
+      });
   }
 
   // ensureSelectedOptions 保证当前类型下有选中的启用分类和账户。
@@ -65,14 +98,26 @@ export struct AddRecordPage {
 
   // saveRecord 执行第一阶段保存校验并提示结果。
   saveRecord(): void {
-    let amount = Number(this.amountText);
-    if (this.amountText.trim().length === 0 || isNaN(amount) || amount <= 0 ||
+    let amount = this.getCurrentAmount();
+    if (amount <= 0 ||
       this.selectedCategoryId.length === 0 || this.selectedAccountId.length === 0) {
-      promptAction.showToast({ message: '请检查金额、分类和账户信息' });
+      PageUi.showToast(this.getUIContext(), '请检查金额、分类和账户信息');
       return;
     }
     this.onRecordSaved(this.createRecord(amount));
     this.resetForm();
+  }
+
+  // getCurrentAmount 返回当前表单中的有效金额，非法时返回 -1。
+  getCurrentAmount(): number {
+    if (this.amountText.trim().length === 0) {
+      return -1;
+    }
+    let amount = Number(this.amountText);
+    if (isNaN(amount) || amount <= 0) {
+      return -1;
+    }
+    return amount;
   }
 
   // createRecord 根据当前表单生成本地账单记录。
@@ -95,6 +140,8 @@ export struct AddRecordPage {
       accountName: account.name,
       merchantName: remark,
       remark: remark,
+      tagIds: this.getSelectedTagIdsCopy(),
+      tagNames: this.getSelectedTagNames(),
       recordTime: recordDate,
       source: '手动记账',
       sourcePendingRecordId: '',
@@ -119,6 +166,7 @@ export struct AddRecordPage {
     this.selectedDay = MockData.getCurrentDay();
     this.showDatePanel = false;
     this.showAccountPanel = false;
+    this.selectedTagIds = [];
   }
 
   // getSelectedCategory 返回当前选中的分类。
@@ -148,6 +196,171 @@ export struct AddRecordPage {
       this.selectedDay.toString() + '日 ' + MockData.getWeekDay(dateText);
   }
 
+  // getEnabledTags 返回记账时可选的标签。
+  getEnabledTags(): RecordTagModel[] {
+    return RecordTagService.getEnabledTags(this.tags);
+  }
+
+  // isTagSelected 判断指定标签是否被选中。
+  isTagSelected(tagId: string): boolean {
+    return this.selectedTagIds.indexOf(tagId) >= 0;
+  }
+
+  // toggleTag 切换当前表单选中的账单标签。
+  toggleTag(tag: RecordTagModel): void {
+    let nextTagIds: string[] = [];
+    let selected = false;
+    this.selectedTagIds.forEach((tagId: string) => {
+      if (tagId === tag.id) {
+        selected = true;
+      } else {
+        nextTagIds.push(tagId);
+      }
+    });
+    if (!selected) {
+      if (this.selectedTagIds.length >= RecordTagService.maxSelectedCount) {
+        PageUi.showToast(this.getUIContext(), '最多选择 ' + RecordTagService.maxSelectedCount.toString() + ' 个标签');
+        return;
+      }
+      nextTagIds.push(tag.id);
+    }
+    this.selectedTagIds = RecordTagService.normalizeSelectedTagIds(this.tags, nextTagIds);
+  }
+
+  // getSelectedTagIdsCopy 返回当前已选标签 ID 副本。
+  getSelectedTagIdsCopy(): string[] {
+    return RecordTagService.normalizeSelectedTagIds(this.tags, this.selectedTagIds);
+  }
+
+  // getSelectedTagNames 返回当前已选标签名称快照。
+  getSelectedTagNames(): string {
+    return RecordTagService.getTagNames(this.tags, this.getSelectedTagIdsCopy());
+  }
+
+  // getQuickTemplates 返回记账页展示的前几个常用模板。
+  getQuickTemplates(): RecordTemplateModel[] {
+    let quickTemplates: RecordTemplateModel[] = [];
+    this.templates.forEach((template: RecordTemplateModel, index: number) => {
+      if (index < 6) {
+        quickTemplates.push(RecordTemplateService.copyTemplate(template));
+      }
+    });
+    return quickTemplates;
+  }
+
+  // createCurrentTemplate 根据当前表单生成账单模板。
+  createCurrentTemplate(amount: number): RecordTemplateModel {
+    let category = this.getSelectedCategory();
+    let account = this.getSelectedAccount();
+    let remark = this.remarkText.trim();
+    let nowText = MockData.getCurrentDateText() + ' 00:00:00';
+    let template: RecordTemplateModel = {
+      id: 'template-' + new Date().getTime().toString(),
+      name: remark.length > 0 ? remark : category.name + ' ' + MockData.formatAmount(amount),
+      type: this.selectedType,
+      amount: amount,
+      categoryId: category.id,
+      categoryName: category.name,
+      categoryIcon: category.icon,
+      categoryColor: category.color,
+      accountId: account.id,
+      accountName: account.name,
+      remark: remark,
+      sort: 1,
+      createdAt: nowText,
+      updatedAt: nowText
+    };
+    return template;
+  }
+
+  // saveCurrentTemplate 将当前表单保存为账单模板。
+  saveCurrentTemplate(): void {
+    let amount = this.getCurrentAmount();
+    if (amount <= 0 || this.selectedCategoryId.length === 0 || this.selectedAccountId.length === 0) {
+      PageUi.showToast(this.getUIContext(), '请先填写金额、分类和账户');
+      return;
+    }
+    let template = this.createCurrentTemplate(amount);
+    let nextTemplates: RecordTemplateModel[] = [template];
+    this.templates.forEach((item: RecordTemplateModel) => {
+      if (!this.isSameTemplate(item, template)) {
+        nextTemplates.push(RecordTemplateService.copyTemplate(item));
+      }
+    });
+    this.reorderAndSaveTemplates(nextTemplates, '模板已保存');
+  }
+
+  // isSameTemplate 判断两个模板是否表示同一常用账单。
+  isSameTemplate(left: RecordTemplateModel, right: RecordTemplateModel): boolean {
+    return left.type === right.type && left.amount === right.amount &&
+      left.categoryId === right.categoryId && left.accountId === right.accountId &&
+      left.remark === right.remark;
+  }
+
+  // reorderAndSaveTemplates 重新排序并保存模板列表。
+  reorderAndSaveTemplates(templates: RecordTemplateModel[], successMessage: string): void {
+    let sortedTemplates: RecordTemplateModel[] = [];
+    templates.forEach((template: RecordTemplateModel, index: number) => {
+      let copied = RecordTemplateService.copyTemplate(template);
+      copied.sort = index + 1;
+      sortedTemplates.push(copied);
+    });
+    let normalizedTemplates = RecordTemplateService.normalizeTemplates(sortedTemplates);
+    this.templates = normalizedTemplates;
+    RecordTemplateService.saveTemplates(PageUi.getAbilityContext(this.getUIContext()), normalizedTemplates)
+      .then(() => {
+        PageUi.showToast(this.getUIContext(), successMessage);
+      })
+      .catch(() => {
+        PageUi.showToast(this.getUIContext(), '模板保存失败');
+      });
+  }
+
+  // applyTemplate 将账单模板套用到当前记账表单。
+  applyTemplate(template: RecordTemplateModel): void {
+    let adjusted = false;
+    this.selectedType = template.type;
+    if (this.isTemplateCategoryAvailable(template)) {
+      this.selectedCategoryId = template.categoryId;
+    } else {
+      this.selectedCategoryId = CategoryService.getFirstEnabledCategory(this.categories, template.type).id;
+      adjusted = true;
+    }
+    if (this.isTemplateAccountAvailable(template.accountId)) {
+      this.selectedAccountId = template.accountId;
+    } else {
+      this.selectedAccountId = this.accounts.length > 0 ? this.accounts[0].id : 'acc-cash';
+      adjusted = true;
+    }
+    this.amountText = MockData.formatAmount(template.amount);
+    this.remarkText = template.remark;
+    this.showDatePanel = false;
+    this.showAccountPanel = false;
+    PageUi.showToast(this.getUIContext(), adjusted ? '模板部分选项已调整' : '已套用模板');
+  }
+
+  // isTemplateCategoryAvailable 判断模板分类是否仍可使用。
+  isTemplateCategoryAvailable(template: RecordTemplateModel): boolean {
+    let available = false;
+    CategoryService.getCategoriesByType(this.categories, template.type, true).forEach((category: CategoryModel) => {
+      if (category.id === template.categoryId) {
+        available = true;
+      }
+    });
+    return available;
+  }
+
+  // isTemplateAccountAvailable 判断模板账户是否仍可使用。
+  isTemplateAccountAvailable(accountId: string): boolean {
+    let available = false;
+    this.accounts.forEach((account: AccountModel) => {
+      if (account.id === accountId && account.isEnabled) {
+        available = true;
+      }
+    });
+    return available;
+  }
+
   // changeMonth 切换日期选择面板月份。
   changeMonth(offset: number): void {
     let nextMonth = MockData.changeMonth(this.selectedYear, this.selectedMonth, offset);
@@ -172,6 +385,121 @@ export struct AddRecordPage {
       .borderRadius(19)
       .backgroundColor(this.selectedType === type ? AppTheme.colors.primaryOrange : AppTheme.colors.lightOrangeBackground)
       .onClick(() => this.changeType(type));
+  }
+
+  // templateChip 渲染可一键套用的账单模板。
+  @Builder
+  templateChip(template: RecordTemplateModel) {
+    Row() {
+      Text(template.categoryIcon)
+        .fontSize(14)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(AppTheme.colors.titleText)
+        .textAlign(TextAlign.Center)
+        .width(34)
+        .height(34)
+        .borderRadius(17)
+        .backgroundColor(template.categoryColor);
+      Column() {
+        Text(template.name)
+          .fontSize(14)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.titleText)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis });
+        Text(template.type + ' · ' + template.accountName)
+          .fontSize(11)
+          .fontColor(AppTheme.colors.secondaryText)
+          .margin({ top: 4 });
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
+      .margin({ left: 10 });
+      Text('￥' + MockData.formatAmount(template.amount))
+        .fontSize(13)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(template.type === RecordType.Income ? AppTheme.colors.incomeGreen : AppTheme.colors.expenseOrange);
+    }
+    .width('100%')
+    .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+    .backgroundColor(AppTheme.colors.cardBackground)
+    .borderRadius(14)
+    .margin({ bottom: 8 })
+    .onClick(() => this.applyTemplate(template));
+  }
+
+  // templatePanel 渲染记账页常用账单模板入口。
+  @Builder
+  templatePanel() {
+    Column() {
+      Text('账单模板')
+        .fontSize(16)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(AppTheme.colors.titleText)
+        .width('100%')
+        .margin({ bottom: 10 });
+      ForEach(this.getQuickTemplates(), (template: RecordTemplateModel) => {
+        this.templateChip(template);
+      }, (template: RecordTemplateModel) => template.id)
+    }
+    .width('100%')
+    .padding(14)
+    .backgroundColor(AppTheme.colors.lightOrangeBackground)
+    .borderRadius(AppTheme.radius.card)
+    .margin({ bottom: 16 })
+  }
+
+  // tagChip 渲染记账表单中的标签选项。
+  @Builder
+  tagChip(tag: RecordTagModel) {
+    Text(tag.name)
+      .fontSize(13)
+      .fontWeight(this.isTagSelected(tag.id) ? FontWeight.Bold : FontWeight.Regular)
+      .fontColor(this.isTagSelected(tag.id) ? AppTheme.colors.titleText : AppTheme.colors.normalText)
+      .textAlign(TextAlign.Center)
+      .height(34)
+      .padding({ left: 12, right: 12 })
+      .borderRadius(17)
+      .backgroundColor(this.isTagSelected(tag.id) ? tag.color : AppTheme.colors.lightOrangeBackground)
+      .border({
+        width: this.isTagSelected(tag.id) ? 1 : 0,
+        color: AppTheme.colors.primaryOrange
+      })
+      .margin({ right: 8, bottom: 8 })
+      .onClick(() => this.toggleTag(tag));
+  }
+
+  // tagPanel 渲染记账表单中的标签选择区。
+  @Builder
+  tagPanel() {
+    Column() {
+      Row() {
+        Text('账单标签')
+          .fontSize(16)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.titleText)
+          .layoutWeight(1);
+        Text(this.selectedTagIds.length.toString() + '/' + RecordTagService.maxSelectedCount.toString())
+          .fontSize(12)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.primaryOrange);
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+      .margin({ bottom: 10 });
+      Flex({ wrap: FlexWrap.Wrap }) {
+        ForEach(this.getEnabledTags(), (tag: RecordTagModel) => {
+          this.tagChip(tag);
+        }, (tag: RecordTagModel) => tag.id)
+      }
+      .width('100%');
+    }
+    .width('100%')
+    .padding(14)
+    .backgroundColor(AppTheme.colors.cardBackground)
+    .borderRadius(AppTheme.radius.card)
+    .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+    .margin({ bottom: 16 })
   }
 
   // formRow 渲染记一笔表单行。
@@ -333,6 +661,10 @@ export struct AddRecordPage {
 
       Scroll() {
         Column() {
+          if (this.templates.length > 0) {
+            this.templatePanel();
+          }
+
           Column() {
             Text('金额')
               .fontSize(14)
@@ -404,6 +736,10 @@ export struct AddRecordPage {
           .borderRadius(AppTheme.radius.card)
           .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
           .margin({ bottom: 16 });
+
+          if (this.getEnabledTags().length > 0) {
+            this.tagPanel();
+          }
 
           Column() {
             Row() {
@@ -484,15 +820,28 @@ export struct AddRecordPage {
       .layoutWeight(1)
       .width('100%');
 
-      Button('保存')
+      Row() {
+        Button('存为模板')
+          .height(52)
+          .fontSize(15)
+          .fontColor(AppTheme.colors.primaryOrange)
+          .backgroundColor(AppTheme.colors.lightOrangeBackground)
+          .borderRadius(AppTheme.radius.button)
+          .layoutWeight(1)
+          .onClick(() => this.saveCurrentTemplate());
+        Button('保存')
+          .height(52)
+          .fontSize(17)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.whiteText)
+          .backgroundColor(AppTheme.colors.primaryOrange)
+          .borderRadius(AppTheme.radius.button)
+          .layoutWeight(2)
+          .margin({ left: 10 })
+          .onClick(() => this.saveRecord());
+      }
         .width('100%')
-        .height(52)
-        .fontSize(17)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(AppTheme.colors.whiteText)
-        .backgroundColor(AppTheme.colors.primaryOrange)
-        .borderRadius(AppTheme.radius.button)
-        .onClick(() => this.saveRecord());
+        .alignItems(VerticalAlign.Center);
     }
     .width('100%')
     .height('100%')

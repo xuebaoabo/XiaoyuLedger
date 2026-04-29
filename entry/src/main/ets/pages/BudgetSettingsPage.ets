@@ -1,5 +1,5 @@
 import { common } from '@kit.AbilityKit';
-import { promptAction, router } from '@kit.ArkUI';
+import { PageUi } from './PageUi';
 import { BudgetSettingsModel, CategoryBudgetModel } from '../models/BudgetModel';
 import { CategoryModel } from '../models/CategoryModel';
 import { RecordType } from '../models/RecordModel';
@@ -18,7 +18,7 @@ struct BudgetSettingsPage {
 
   // aboutToAppear 进入页面时加载本地分类和预算设置。
   aboutToAppear(): void {
-    let context = getContext(this) as common.UIAbilityContext;
+    let context = PageUi.getAbilityContext(this.getUIContext());
     CategoryService.loadCategories(context)
       .then((categories: CategoryModel[]) => {
         this.categories = categories;
@@ -77,7 +77,7 @@ struct BudgetSettingsPage {
   saveSettings(): void {
     let totalAmount = this.parseAmount(this.totalAmountText);
     if (totalAmount < 0) {
-      promptAction.showToast({ message: '请输入正确的月预算金额' });
+      PageUi.showToast(this.getUIContext(), '请输入正确的月预算金额');
       return;
     }
     let categoryBudgets: CategoryBudgetModel[] = [];
@@ -100,7 +100,7 @@ struct BudgetSettingsPage {
       }
     });
     if (hasInvalidCategoryAmount) {
-      promptAction.showToast({ message: '请输入正确的分类预算金额' });
+      PageUi.showToast(this.getUIContext(), '请输入正确的分类预算金额');
       return;
     }
     let settings: BudgetSettingsModel = {
@@ -109,13 +109,13 @@ struct BudgetSettingsPage {
       categoryBudgets: categoryBudgets,
       updatedAt: MockData.getCurrentDateText() + ' 00:00:00'
     };
-    BudgetService.saveSettings(getContext(this) as common.UIAbilityContext, settings)
+    BudgetService.saveSettings(PageUi.getAbilityContext(this.getUIContext()), settings)
       .then(() => {
-        promptAction.showToast({ message: '预算已保存' });
-        router.back();
+        PageUi.showToast(this.getUIContext(), '预算已保存');
+        PageUi.back(this.getUIContext());
       })
       .catch(() => {
-        promptAction.showToast({ message: '保存失败，请稍后再试' });
+        PageUi.showToast(this.getUIContext(), '保存失败，请稍后再试');
       });
   }
 
@@ -164,7 +164,7 @@ struct BudgetSettingsPage {
             .width(40)
             .height(40)
             .textAlign(TextAlign.Center)
-            .onClick(() => router.back());
+            .onClick(() => PageUi.back(this.getUIContext()));
           Text('预算设置')
             .fontSize(20)
             .fontWeight(FontWeight.Bold)

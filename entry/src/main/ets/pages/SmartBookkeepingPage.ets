@@ -1,5 +1,5 @@
 import { common } from '@kit.AbilityKit';
-import { promptAction, router } from '@kit.ArkUI';
+import { PageUi } from './PageUi';
 import { PendingRecordStatus } from '../models/PendingRecord';
 import { PendingRecordService } from '../services/PendingRecordService';
 import { SmartBookkeepingSettings, SmartBookkeepingSettingsService } from '../services/SmartBookkeepingSettingsService';
@@ -25,7 +25,7 @@ struct SmartBookkeepingPage {
 
   // refreshState 从系统权限和本地存储刷新页面状态。
   refreshState(): void {
-    let context = getContext(this) as common.UIAbilityContext;
+    let context = PageUi.getAbilityContext(this.getUIContext());
     PendingRecordService.loadPendingRecords(context)
       .then(() => {
         this.refreshTick = this.refreshTick + 1;
@@ -44,30 +44,30 @@ struct SmartBookkeepingPage {
 
   // toggleEnabled 切换辅助记账开关。
   toggleEnabled(): void {
-    let context = getContext(this) as common.UIAbilityContext;
+    let context = PageUi.getAbilityContext(this.getUIContext());
     if (!this.isEnabled && this.permissionStatus !== SmartBookkeepingSettingsService.statusGranted) {
-      promptAction.showToast({ message: '请先开启通知访问权限' });
+      PageUi.showToast(this.getUIContext(), '请先开启通知访问权限');
       return;
     }
     let nextEnabled = !this.isEnabled;
     SmartBookkeepingSettingsService.saveEnabled(context, nextEnabled)
       .then(() => {
         this.isEnabled = nextEnabled;
-        promptAction.showToast({ message: nextEnabled ? '已启用辅助记账' : '已关闭辅助记账' });
+        PageUi.showToast(this.getUIContext(), nextEnabled ? '已启用辅助记账' : '已关闭辅助记账');
       });
   }
 
   // openPermissionGuide 打开系统通知订阅授权页面。
   openPermissionGuide(): void {
-    let context = getContext(this) as common.UIAbilityContext;
+    let context = PageUi.getAbilityContext(this.getUIContext());
     SmartBookkeepingSettingsService.openSubscriptionSettings(context)
       .then((success: boolean) => {
         if (success) {
           this.refreshState();
-          promptAction.showToast({ message: '请在弹窗中开启允许获取本机通知' });
+          PageUi.showToast(this.getUIContext(), '请在弹窗中开启允许获取本机通知');
         } else {
           this.permissionStatus = SmartBookkeepingSettingsService.statusUnavailable;
-          promptAction.showToast({ message: '无法打开通知订阅授权页，请检查设备和签名权限' });
+          PageUi.showToast(this.getUIContext(), '无法打开通知订阅授权页，请检查设备和签名权限');
         }
       });
   }
@@ -113,7 +113,7 @@ struct SmartBookkeepingPage {
             .width(40)
             .height(40)
             .textAlign(TextAlign.Center)
-            .onClick(() => router.back());
+            .onClick(() => PageUi.back(this.getUIContext()));
           Text('智能记账助手')
             .fontSize(20)
             .fontWeight(FontWeight.Bold)
@@ -225,7 +225,7 @@ struct SmartBookkeepingPage {
           .backgroundColor(AppTheme.colors.lightOrangeBackground)
           .borderRadius(AppTheme.radius.button)
           .margin({ top: 10 })
-          .onClick(() => router.pushUrl({ url: 'pages/PendingRecordPage' }));
+          .onClick(() => PageUi.pushUrl(this.getUIContext(), 'pages/PendingRecordPage'));
         Button('测试通知解析')
           .width('100%')
           .height(46)
@@ -234,7 +234,7 @@ struct SmartBookkeepingPage {
           .backgroundColor(AppTheme.colors.cardBackground)
           .borderRadius(AppTheme.radius.button)
           .margin({ top: 10, bottom: 16 })
-          .onClick(() => router.pushUrl({ url: 'pages/NotificationParseTestPage' }));
+          .onClick(() => PageUi.pushUrl(this.getUIContext(), 'pages/NotificationParseTestPage'));
 
         Column() {
           Text('隐私说明')

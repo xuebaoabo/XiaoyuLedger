@@ -105,8 +105,12 @@ export class MockData {
   static readonly trends: TrendItem[] = [];
 
   static readonly profileFeatures: ProfileFeature[] = [
+    { title: '账号与云同步', icon: '云', color: AppTheme.colors.skyBlue },
     { title: '智能记账助手', icon: '智', color: AppTheme.colors.lightOrangeBackground },
     { title: '分类管理', icon: '类', color: AppTheme.colors.warmYellow },
+    { title: '账单模板', icon: '模', color: AppTheme.colors.softPink },
+    { title: '周期账单', icon: '周', color: AppTheme.colors.softPurple },
+    { title: '账单标签', icon: '签', color: AppTheme.colors.softGreen },
     { title: '账户管理', icon: '账', color: AppTheme.colors.skyBlue },
     { title: '预算设置', icon: '预', color: AppTheme.colors.mintGreen },
     { title: '数据备份', icon: '备', color: AppTheme.colors.softPurple },
@@ -142,6 +146,8 @@ export class MockData {
       accountName: accountName,
       merchantName: remark,
       remark: remark,
+      tagIds: [],
+      tagNames: '',
       recordTime: recordTime,
       source: '手动记账',
       sourcePendingRecordId: '',

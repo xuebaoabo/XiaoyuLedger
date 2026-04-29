@@ -1,5 +1,5 @@
 import { common } from '@kit.AbilityKit';
-import { router } from '@kit.ArkUI';
+import { PageUi } from './PageUi';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { LedgerRecord, RecordType } from '../models/RecordModel';
 import { MockData } from '../mock/MockData';
@@ -19,7 +19,7 @@ struct CalendarPage {
 
   // aboutToAppear 进入日历页时加载本地账单。
   aboutToAppear(): void {
-    LedgerRepository.loadRecords(getContext(this) as common.UIAbilityContext)
+    LedgerRepository.loadRecords(PageUi.getAbilityContext(this.getUIContext()))
       .then((records: LedgerRecord[]) => {
         this.records = records;
         this.refreshSelectedRecords();
@@ -176,7 +176,7 @@ struct CalendarPage {
             .width(40)
             .height(40)
             .textAlign(TextAlign.Center)
-            .onClick(() => router.back());
+            .onClick(() => PageUi.back(this.getUIContext()));
           Text('日历视图')
             .fontSize(20)
             .fontWeight(FontWeight.Bold)

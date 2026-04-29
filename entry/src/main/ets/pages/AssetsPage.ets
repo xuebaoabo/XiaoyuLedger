@@ -1,5 +1,5 @@
 import { common } from '@kit.AbilityKit';
-import { promptAction, router } from '@kit.ArkUI';
+import { PageUi } from './PageUi';
 import { AccountModel, AccountTransferModel } from '../models/AccountModel';
 import { LedgerRecord, RecordType } from '../models/RecordModel';
 import { MockData } from '../mock/MockData';
@@ -58,7 +58,7 @@ struct AssetsPage {
 
   // loadAssetData 从本地存储刷新账户和转账记录。
   loadAssetData(): void {
-    let context = getContext(this) as common.UIAbilityContext;
+    let context = PageUi.getAbilityContext(this.getUIContext());
     AccountService.loadAccounts(context)
       .then((accounts: AccountModel[]) => {
         this.accounts = accounts;
@@ -74,7 +74,7 @@ struct AssetsPage {
         this.records = records;
       })
       .catch(() => {
-        promptAction.showToast({ message: '资产数据加载失败' });
+        PageUi.showToast(this.getUIContext(), '资产数据加载失败');
       });
   }
 
@@ -183,7 +183,7 @@ struct AssetsPage {
     let accountName = this.accountNameText.trim();
     let balance = this.parseAmount(this.accountBalanceText);
     if (accountName.length === 0 || isNaN(balance)) {
-      promptAction.showToast({ message: '请填写正确的账户名称和余额' });
+      PageUi.showToast(this.getUIContext(), '请填写正确的账户名称和余额');
       return;
     }
     let nextAccounts: AccountModel[] = [];
@@ -200,15 +200,15 @@ struct AssetsPage {
         this.accounts.length + 1, balance)]);
     }
     this.accounts = nextAccounts;
-    AccountService.saveAccounts(getContext(this) as common.UIAbilityContext, nextAccounts)
+    AccountService.saveAccounts(PageUi.getAbilityContext(this.getUIContext()), nextAccounts)
       .then(() => {
         this.cancelAccountEditor();
         this.syncTransferAccountSelection();
         this.syncFlowAccountSelection();
-        promptAction.showToast({ message: '账户已保存' });
+        PageUi.showToast(this.getUIContext(), '账户已保存');
       })
       .catch(() => {
-        promptAction.showToast({ message: '账户保存失败' });
+        PageUi.showToast(this.getUIContext(), '账户保存失败');
       });
   }
 
@@ -233,28 +233,28 @@ struct AssetsPage {
       return;
     }
     if (this.accounts.length <= 1) {
-      promptAction.showToast({ message: '至少保留一个账户' });
+      PageUi.showToast(this.getUIContext(), '至少保留一个账户');
       return;
     }
     if (this.isAccountUsedInTransfers(this.editingAccountId)) {
-      promptAction.showToast({ message: '已有转账记录的账户暂不能删除' });
+      PageUi.showToast(this.getUIContext(), '已有转账记录的账户暂不能删除');
       return;
     }
     if (this.isAccountUsedInRecords(this.editingAccountId)) {
-      promptAction.showToast({ message: '已有账单使用的账户暂不能删除' });
+      PageUi.showToast(this.getUIContext(), '已有账单使用的账户暂不能删除');
       return;
     }
     let nextAccounts = this.accounts.filter((account: AccountModel) => account.id !== this.editingAccountId);
     this.accounts = nextAccounts;
-    AccountService.saveAccounts(getContext(this) as common.UIAbilityContext, nextAccounts)
+    AccountService.saveAccounts(PageUi.getAbilityContext(this.getUIContext()), nextAccounts)
       .then(() => {
         this.cancelAccountEditor();
         this.syncTransferAccountSelection();
         this.syncFlowAccountSelection();
-        promptAction.showToast({ message: '账户已删除' });
+        PageUi.showToast(this.getUIContext(), '账户已删除');
       })
       .catch(() => {
-        promptAction.showToast({ message: '账户删除失败' });
+        PageUi.showToast(this.getUIContext(), '账户删除失败');
       });
   }
 
@@ -291,7 +291,7 @@ struct AssetsPage {
   // selectTransferTo 选择转入账户。
   selectTransferTo(accountId: string): void {
     if (accountId === this.transferFromAccountId) {
-      promptAction.showToast({ message: '转入账户不能和转出账户相同' });
+      PageUi.showToast(this.getUIContext(), '转入账户不能和转出账户相同');
       return;
     }
     this.transferToAccountId = accountId;
@@ -302,7 +302,7 @@ struct AssetsPage {
     let amount = this.parseAmount(this.transferAmountText);
     if (this.accounts.length < 2 || isNaN(amount) || amount <= 0 ||
       this.transferFromAccountId === this.transferToAccountId) {
-      promptAction.showToast({ message: '请检查转账账户和金额' });
+      PageUi.showToast(this.getUIContext(), '请检查转账账户和金额');
       return;
     }
     let fromAccount = AccountService.getAccountById(this.accounts, this.transferFromAccountId);
@@ -322,15 +322,15 @@ struct AssetsPage {
     let nextTransfers = [transfer].concat(this.transfers);
     this.accounts = nextAccounts;
     this.transfers = nextTransfers;
-    AccountService.saveAccounts(getContext(this) as common.UIAbilityContext, nextAccounts)
-      .then(() => AccountService.saveTransfers(getContext(this) as common.UIAbilityContext, nextTransfers))
+    AccountService.saveAccounts(PageUi.getAbilityContext(this.getUIContext()), nextAccounts)
+      .then(() => AccountService.saveTransfers(PageUi.getAbilityContext(this.getUIContext()), nextTransfers))
       .then(() => {
         this.transferAmountText = '';
         this.transferRemarkText = '';
-        promptAction.showToast({ message: '转账已保存' });
+        PageUi.showToast(this.getUIContext(), '转账已保存');
       })
       .catch(() => {
-        promptAction.showToast({ message: '转账保存失败' });
+        PageUi.showToast(this.getUIContext(), '转账保存失败');
       });
   }
 
@@ -340,13 +340,13 @@ struct AssetsPage {
     let nextTransfers = this.transfers.filter((item: AccountTransferModel) => item.id !== transfer.id);
     this.accounts = nextAccounts;
     this.transfers = nextTransfers;
-    AccountService.saveAccounts(getContext(this) as common.UIAbilityContext, nextAccounts)
-      .then(() => AccountService.saveTransfers(getContext(this) as common.UIAbilityContext, nextTransfers))
+    AccountService.saveAccounts(PageUi.getAbilityContext(this.getUIContext()), nextAccounts)
+      .then(() => AccountService.saveTransfers(PageUi.getAbilityContext(this.getUIContext()), nextTransfers))
       .then(() => {
-        promptAction.showToast({ message: '转账已删除' });
+        PageUi.showToast(this.getUIContext(), '转账已删除');
       })
       .catch(() => {
-        promptAction.showToast({ message: '转账删除失败' });
+        PageUi.showToast(this.getUIContext(), '转账删除失败');
       });
   }
 
@@ -1097,7 +1097,7 @@ struct AssetsPage {
               .width(40)
               .height(40)
               .textAlign(TextAlign.Center)
-              .onClick(() => router.back());
+              .onClick(() => PageUi.back(this.getUIContext()));
             Text('资产')
               .fontSize(20)
               .fontWeight(FontWeight.Bold)
