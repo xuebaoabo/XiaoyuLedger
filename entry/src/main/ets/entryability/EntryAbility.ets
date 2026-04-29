@@ -1,11 +1,20 @@
 import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit';
+import { buffer } from '@kit.ArkTS';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
+import auth from '@hw-agconnect/auth';
 
 // EntryAbility 负责加载小宇记账的 ArkUI 首页。
 export default class EntryAbility extends UIAbility {
   // onCreate 处理应用 Ability 创建生命周期。
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    try {
+      let file = this.context.resourceManager.getRawFileContentSync('agconnect-services.json');
+      let json: string = buffer.from(file.buffer).toString();
+      auth.init(this.context, json);
+    } catch (error) {
+      hilog.error(0x0000, 'XiaoyuLedger', 'AGC auth init failed: %{public}s', JSON.stringify(error));
+    }
     hilog.info(0x0000, 'XiaoyuLedger', 'EntryAbility onCreate');
   }
 

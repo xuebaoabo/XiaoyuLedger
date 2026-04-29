@@ -1,5 +1,5 @@
 import { common } from '@kit.AbilityKit';
-import { promptAction, router } from '@kit.ArkUI';
+import { PageUi } from './PageUi';
 import { NotificationParseResult } from '../models/NotificationParseResult';
 import { PendingRecord, PendingRecordType } from '../models/PendingRecord';
 import { NotificationParseService } from '../services/NotificationParseService';
@@ -46,21 +46,21 @@ struct NotificationParseTestPage {
   createPendingRecord(): void {
     let result = this.lastResult;
     if (result === null) {
-      promptAction.showToast({ message: '请先解析通知' });
+      PageUi.showToast(this.getUIContext(), '请先解析通知');
       return;
     }
     let parsedResult: NotificationParseResult = result;
-    PendingRecordService.addPendingRecord(parsedResult, getContext(this) as common.UIAbilityContext)
+    PendingRecordService.addPendingRecord(parsedResult, PageUi.getAbilityContext(this.getUIContext()))
       .then((pendingRecord: PendingRecord | null) => {
         if (pendingRecord === null) {
-          promptAction.showToast({ message: '疑似重复通知，已忽略' });
+          PageUi.showToast(this.getUIContext(), '疑似重复通知，已忽略');
           return;
         }
         if (!parsedResult.isMatched) {
-          promptAction.showToast({ message: '解析失败，已记录到解析失败列表' });
+          PageUi.showToast(this.getUIContext(), '解析失败，已记录到解析失败列表');
           return;
         }
-        promptAction.showToast({ message: '已生成待确认账单' });
+        PageUi.showToast(this.getUIContext(), '已生成待确认账单');
       });
   }
 
@@ -159,7 +159,7 @@ struct NotificationParseTestPage {
             .width(40)
             .height(40)
             .textAlign(TextAlign.Center)
-            .onClick(() => router.back());
+            .onClick(() => PageUi.back(this.getUIContext()));
           Text('通知解析测试')
             .fontSize(20)
             .fontWeight(FontWeight.Bold)

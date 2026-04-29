@@ -1,4 +1,4 @@
-import { promptAction } from '@kit.ArkUI';
+import { PageUi } from './PageUi';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { BillGroup, MockData } from '../mock/MockData';
 import { AccountModel } from '../models/AccountModel';
@@ -39,6 +39,7 @@ export struct BillsPage {
   @State endDayText: string = '';
   @Link detailRecordId: string;
   @State swipedRecordId: string = '';
+  @State pendingDeleteRecordId: string = '';
   onRecordUpdated: (record: LedgerRecord) => void = (record: LedgerRecord) => {};
   onRecordDeleted: (recordId: string) => void = (recordId: string) => {};
   filterTypes: string[] = ['全部', RecordType.Expense, RecordType.Income, RecordType.Transfer];
@@ -240,9 +241,40 @@ export struct BillsPage {
     return '筛选 ' + count.toString();
   }
 
+  // hasActiveFilters 判断当前是否有生效的搜索或筛选条件。
+  hasActiveFilters(): boolean {
+    return this.getActiveFilterCount() > 0;
+  }
+
+  // getResultSummaryText 返回当前列表的命中数量文案。
+  getResultSummaryText(): string {
+    let visibleCount = this.getVisibleRecords().length;
+    if (this.hasActiveFilters()) {
+      return '筛选结果 ' + visibleCount.toString() + ' 笔';
+    }
+    return '本月账单 ' + visibleCount.toString() + ' 笔';
+  }
+
+  // getListEmptyTitle 返回账单列表空状态标题。
+  getListEmptyTitle(): string {
+    if (this.hasActiveFilters()) {
+      return '没有符合条件的账单';
+    }
+    return '本月还没有账单';
+  }
+
+  // getListEmptyHint 返回账单列表空状态辅助文案。
+  getListEmptyHint(): string {
+    if (this.hasActiveFilters()) {
+      return '调整搜索或筛选条件后再试';
+    }
+    return '新增账单后会显示在这里';
+  }
+
   // startEdit 开始编辑指定账单。
   startEdit(record: LedgerRecord): void {
     this.closeSwipeActions();
+    this.clearPendingDelete();
     this.showFilterPanel = false;
     this.showViewMonthPanel = false;
     this.editingRecordId = record.id;
@@ -265,6 +297,7 @@ export struct BillsPage {
     this.showViewMonthPanel = false;
     this.cancelEdit();
     this.closeSwipeActions();
+    this.clearPendingDelete();
   }
 
   // closeRecordDetail 关闭账单详情视图。
@@ -272,6 +305,7 @@ export struct BillsPage {
     this.detailRecordId = '';
     this.cancelEdit();
     this.closeSwipeActions();
+    this.clearPendingDelete();
   }
 
   // getDetailRecord 返回当前详情页展示的账单。
@@ -287,6 +321,9 @@ export struct BillsPage {
 
   // deleteDetailRecord 删除详情页当前账单。
   deleteDetailRecord(record: LedgerRecord): void {
+    if (!this.confirmDeleteRecord(record.id)) {
+      return;
+    }
     this.detailRecordId = '';
     this.cancelEdit();
     this.closeSwipeActions();
@@ -315,11 +352,26 @@ export struct BillsPage {
     return AppTheme.colors.infoBlue;
   }
 
+  // getRecordTagText 返回账单标签快照文案。
+  getRecordTagText(record: LedgerRecord): string {
+    return (record.tagNames || '').trim();
+  }
+
+  // getRecordSubText 返回账单行的分类和标签辅助信息。
+  getRecordSubText(record: LedgerRecord): string {
+    let tagText = this.getRecordTagText(record);
+    if (tagText.length > 0) {
+      return record.categoryName + ' · ' + tagText;
+    }
+    return record.categoryName;
+  }
+
   // cancelEdit 取消当前账单编辑。
   cancelEdit(): void {
     this.editingRecordId = '';
     this.editShowDatePanel = false;
     this.editShowAccountPanel = false;
+    this.clearPendingDelete();
   }
 
   // handleRecordSwipe 根据横向滑动距离展开或收起账单操作按钮。
@@ -337,6 +389,23 @@ export struct BillsPage {
   // closeSwipeActions 收起当前展开的左滑操作按钮。
   closeSwipeActions(): void {
     this.swipedRecordId = '';
+    this.clearPendingDelete();
+  }
+
+  // clearPendingDelete 清空待确认删除状态。
+  clearPendingDelete(): void {
+    this.pendingDeleteRecordId = '';
+  }
+
+  // confirmDeleteRecord 首次点击进入确认态，再次点击才真正删除。
+  confirmDeleteRecord(recordId: string): boolean {
+    if (this.pendingDeleteRecordId !== recordId) {
+      this.pendingDeleteRecordId = recordId;
+      PageUi.showToast(this.getUIContext(), '再次点击确认删除该账单');
+      return false;
+    }
+    this.pendingDeleteRecordId = '';
+    return true;
   }
 
   // handleRecordClick 处理账单行点击，已展开时先收起按钮。
@@ -356,6 +425,9 @@ export struct BillsPage {
 
   // deleteSwipedRecord 由左滑操作删除账单。
   deleteSwipedRecord(record: LedgerRecord): void {
+    if (!this.confirmDeleteRecord(record.id)) {
+      return;
+    }
     this.closeSwipeActions();
     this.onRecordDeleted(record.id);
   }
@@ -397,7 +469,7 @@ export struct BillsPage {
     let amount = Number(this.editAmountText);
     if (sourceIndex < 0 || this.editAmountText.trim().length === 0 || isNaN(amount) || amount <= 0 ||
       this.editCategoryId.length === 0 || this.editAccountId.length === 0) {
-      promptAction.showToast({ message: '请检查金额、分类和账户信息' });
+      PageUi.showToast(this.getUIContext(), '请检查金额、分类和账户信息');
       return;
     }
     let sourceRecord = this.records[sourceIndex];
@@ -417,6 +489,8 @@ export struct BillsPage {
       accountName: account.name,
       merchantName: sourceRecord.merchantName,
       remark: this.editRemarkText.trim().length === 0 ? category.name : this.editRemarkText.trim(),
+      tagIds: sourceRecord.tagIds || [],
+      tagNames: sourceRecord.tagNames || '',
       recordTime: recordDate,
       source: sourceRecord.source,
       sourcePendingRecordId: sourceRecord.sourcePendingRecordId,
@@ -436,6 +510,9 @@ export struct BillsPage {
       return;
     }
     let recordId = this.editingRecordId;
+    if (!this.confirmDeleteRecord(recordId)) {
+      return;
+    }
     if (this.detailRecordId === recordId) {
       this.detailRecordId = '';
     }
@@ -833,7 +910,7 @@ export struct BillsPage {
           .height(64)
           .backgroundColor(AppTheme.colors.primaryOrange)
           .onClick(() => this.editSwipedRecord(record));
-        Text('删除')
+        Text(this.pendingDeleteRecordId === record.id ? '确认' : '删除')
           .fontSize(13)
           .fontWeight(FontWeight.Bold)
           .fontColor(AppTheme.colors.whiteText)
@@ -859,9 +936,11 @@ export struct BillsPage {
             .fontSize(15)
             .fontWeight(FontWeight.Medium)
             .fontColor(AppTheme.colors.titleText);
-          Text(record.categoryName)
+          Text(this.getRecordSubText(record))
             .fontSize(12)
             .fontColor(AppTheme.colors.secondaryText)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
             .margin({ top: 4 });
         }
         .layoutWeight(1)
@@ -923,7 +1002,7 @@ export struct BillsPage {
   @Builder
   detailActionBar(record: LedgerRecord) {
     Row() {
-      Button('删除')
+      Button(this.pendingDeleteRecordId === record.id ? '确认删除' : '删除')
         .height(46)
         .fontSize(15)
         .fontColor(AppTheme.colors.warningRed)
@@ -971,7 +1050,7 @@ export struct BillsPage {
       .margin({ bottom: 16 });
 
       if (record === null) {
-        this.emptyBills();
+        this.emptyBills('账单不存在', '可能已被删除或移动');
       } else {
         Scroll() {
           Column() {
@@ -1010,6 +1089,8 @@ export struct BillsPage {
               this.detailInfoRow('日期', record.recordTime + ' ' + record.weekDay);
               Divider().height(1).color(AppTheme.colors.divider);
               this.detailInfoRow('备注', record.remark);
+              Divider().height(1).color(AppTheme.colors.divider);
+              this.detailInfoRow('标签', this.getRecordTagText(record));
               Divider().height(1).color(AppTheme.colors.divider);
               this.detailInfoRow('来源', record.source);
               Divider().height(1).color(AppTheme.colors.divider);
@@ -1270,7 +1351,7 @@ export struct BillsPage {
       }
 
       Row() {
-        Button('删除')
+        Button(this.pendingDeleteRecordId === this.editingRecordId ? '确认删除' : '删除')
           .height(40)
           .fontSize(14)
           .fontColor(AppTheme.colors.warningRed)
@@ -1331,7 +1412,7 @@ export struct BillsPage {
       .margin({ bottom: 16 });
 
       if (record === null) {
-        this.emptyBills();
+        this.emptyBills('账单不存在', '可能已被删除或移动');
       } else {
         Scroll() {
           Column() {
@@ -1390,7 +1471,7 @@ export struct BillsPage {
 
   // emptyBills 渲染没有账单时的空状态。
   @Builder
-  emptyBills() {
+  emptyBills(title: string, hint: string) {
     Column() {
       Text('记')
         .fontSize(24)
@@ -1401,15 +1482,46 @@ export struct BillsPage {
         .height(58)
         .borderRadius(29)
         .backgroundColor(AppTheme.colors.lightOrangeBackground);
-      Text('还没有账单')
+      Text(title)
         .fontSize(15)
-        .fontColor(AppTheme.colors.secondaryText)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(AppTheme.colors.normalText)
         .margin({ top: 12 });
+      Text(hint)
+        .fontSize(13)
+        .fontColor(AppTheme.colors.secondaryText)
+        .margin({ top: 6 });
     }
     .width('100%')
     .height(190)
     .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Center)
+  }
+
+  // resultMetaBar 渲染当前账单列表的命中数量和快捷清空入口。
+  @Builder
+  resultMetaBar() {
+    Row() {
+      Text(this.getResultSummaryText())
+        .fontSize(13)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(AppTheme.colors.titleText);
+      if (this.hasActiveFilters()) {
+        Text('清空条件')
+          .fontSize(12)
+          .fontColor(AppTheme.colors.primaryOrange)
+          .textAlign(TextAlign.Center)
+          .height(30)
+          .padding({ left: 12, right: 12 })
+          .borderRadius(15)
+          .backgroundColor(AppTheme.colors.lightOrangeBackground)
+          .onClick(() => this.clearFilters());
+      }
+    }
+    .width('100%')
+    .justifyContent(FlexAlign.SpaceBetween)
+    .alignItems(VerticalAlign.Center)
+    .margin({ bottom: 12 })
   }
 
   // billGroup 渲染单个日期分组。
@@ -1522,8 +1634,10 @@ export struct BillsPage {
             this.viewMonthPanel();
           }
 
+          this.resultMetaBar();
+
           if (MockData.getBillGroups(this.getVisibleRecords()).length === 0) {
-            this.emptyBills();
+            this.emptyBills(this.getListEmptyTitle(), this.getListEmptyHint());
           } else {
             ForEach(MockData.getBillGroups(this.getVisibleRecords()), (group: BillGroup) => {
               this.billGroup(group);

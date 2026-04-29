@@ -1,5 +1,5 @@
 import { common } from '@kit.AbilityKit';
-import { promptAction, router } from '@kit.ArkUI';
+import { PageUi } from './PageUi';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { BudgetSettingsModel, CategoryBudgetModel } from '../models/BudgetModel';
 import { MockData } from '../mock/MockData';
@@ -11,6 +11,7 @@ import { AppTheme } from '../theme/AppTheme';
 @Component
 export struct HomePage {
   @Link records: LedgerRecord[];
+  @Link hideAmounts: boolean;
   @State budgetSettings: BudgetSettingsModel = BudgetService.createDefaultSettings();
   @State showBudgetEditor: boolean = false;
   @State budgetAmountText: string = '';
@@ -23,7 +24,7 @@ export struct HomePage {
 
   // loadBudgetSettings 从本地存储刷新预算设置。
   loadBudgetSettings(): void {
-    BudgetService.loadSettings(getContext(this) as common.UIAbilityContext)
+    BudgetService.loadSettings(PageUi.getAbilityContext(this.getUIContext()))
       .then((settings: BudgetSettingsModel) => {
         this.budgetSettings = settings;
         this.budgetAmountText = settings.totalAmount > 0 ? MockData.formatAmount(settings.totalAmount) : '';
@@ -32,12 +33,12 @@ export struct HomePage {
 
   // openCalendar 打开日历视图页面。
   openCalendar(): void {
-    router.pushUrl({ url: 'pages/CalendarPage' });
+    PageUi.pushUrl(this.getUIContext(), 'pages/CalendarPage');
   }
 
   // openAssets 打开资产页面。
   openAssets(): void {
-    router.pushUrl({ url: 'pages/AssetsPage' });
+    PageUi.pushUrl(this.getUIContext(), 'pages/AssetsPage');
   }
 
   // getCurrentMonthRecords 返回当前月份真实账单。
@@ -79,9 +80,9 @@ export struct HomePage {
     }
     let remainAmount = this.getBudgetRemainAmount();
     if (remainAmount < 0) {
-      return '已超支 ' + MockData.formatAmount(Math.abs(remainAmount));
+      return '已超支 ' + this.formatPrivateAmount(Math.abs(remainAmount));
     }
-    return '剩余 ' + MockData.formatAmount(remainAmount);
+    return '剩余 ' + this.formatPrivateAmount(remainAmount);
   }
 
   // getBudgetColor 返回月预算状态颜色。
@@ -96,6 +97,45 @@ export struct HomePage {
       return AppTheme.colors.expenseOrange;
     }
     return AppTheme.colors.primaryOrange;
+  }
+
+  // hasTotalBudgetReminder 判断本月总预算是否需要提醒。
+  hasTotalBudgetReminder(): boolean {
+    return this.budgetSettings.totalAmount > 0 && this.getBudgetRate() >= 80;
+  }
+
+  // getTotalBudgetReminderTitle 返回总预算提醒标题。
+  getTotalBudgetReminderTitle(): string {
+    if (this.budgetSettings.totalAmount <= 0) {
+      return '';
+    }
+    if (this.getCurrentMonthExpense() > this.budgetSettings.totalAmount) {
+      return '本月预算已超支';
+    }
+    if (this.getBudgetRate() >= 90) {
+      return '预算即将用完';
+    }
+    return '预算使用偏高';
+  }
+
+  // getTotalBudgetReminderHint 返回总预算提醒说明。
+  getTotalBudgetReminderHint(): string {
+    if (this.budgetSettings.totalAmount <= 0) {
+      return '';
+    }
+    let remainAmount = this.getBudgetRemainAmount();
+    if (remainAmount < 0) {
+      return '已超过预算 ' + this.formatPrivateAmount(Math.abs(remainAmount));
+    }
+    return '已用 ' + this.getBudgetRate().toString() + '%，剩余 ' + this.formatPrivateAmount(remainAmount);
+  }
+
+  // getTotalBudgetReminderColor 返回总预算提醒颜色。
+  getTotalBudgetReminderColor(): string {
+    if (this.getCurrentMonthExpense() > this.budgetSettings.totalAmount) {
+      return AppTheme.colors.warningRed;
+    }
+    return AppTheme.colors.expenseOrange;
   }
 
   // getCategoryExpense 返回指定分类当前月份支出。
@@ -117,6 +157,66 @@ export struct HomePage {
     return Math.min(100, Math.round(this.getCategoryExpense(budget.categoryId) / budget.amount * 100));
   }
 
+  // hasCategoryBudgetReminder 判断分类预算是否需要提醒。
+  hasCategoryBudgetReminder(budget: CategoryBudgetModel): boolean {
+    return budget.amount > 0 && this.getCategoryBudgetRate(budget) >= 80;
+  }
+
+  // getCategoryBudgetReminderCount 返回需要提醒的分类预算数量。
+  getCategoryBudgetReminderCount(): number {
+    let count = 0;
+    this.budgetSettings.categoryBudgets.forEach((budget: CategoryBudgetModel) => {
+      if (this.hasCategoryBudgetReminder(budget)) {
+        count++;
+      }
+    });
+    return count;
+  }
+
+  // getCategoryBudgetReminderSummary 返回分类预算提醒汇总。
+  getCategoryBudgetReminderSummary(): string {
+    let warningCount = this.getCategoryBudgetReminderCount();
+    if (warningCount === 0) {
+      return '';
+    }
+    let firstWarning = '';
+    this.budgetSettings.categoryBudgets.forEach((budget: CategoryBudgetModel) => {
+      if (firstWarning.length === 0 && this.hasCategoryBudgetReminder(budget)) {
+        firstWarning = budget.categoryName + '已用 ' + this.getCategoryBudgetRate(budget).toString() + '%';
+      }
+    });
+    if (warningCount === 1) {
+      return firstWarning;
+    }
+    return firstWarning + '，另有 ' + (warningCount - 1).toString() + ' 个分类需关注';
+  }
+
+  // getCategoryBudgetReminderText 返回单个分类预算提醒文案。
+  getCategoryBudgetReminderText(budget: CategoryBudgetModel): string {
+    let usedAmount = this.getCategoryExpense(budget.categoryId);
+    if (usedAmount > budget.amount) {
+      return '已超出 ' + this.formatPrivateAmount(usedAmount - budget.amount);
+    }
+    return '已用 ' + this.getCategoryBudgetRate(budget).toString() + '%，剩余 ' +
+      this.formatPrivateAmount(budget.amount - usedAmount);
+  }
+
+  // getCategoryBudgetColor 返回分类预算状态颜色。
+  getCategoryBudgetColor(budget: CategoryBudgetModel): string {
+    if (this.getCategoryExpense(budget.categoryId) > budget.amount) {
+      return AppTheme.colors.warningRed;
+    }
+    if (this.getCategoryBudgetRate(budget) >= 80) {
+      return AppTheme.colors.expenseOrange;
+    }
+    return AppTheme.colors.primaryOrange;
+  }
+
+  // formatPrivateAmount 根据金额隐私设置返回金额文本。
+  formatPrivateAmount(amount: number): string {
+    return this.hideAmounts ? '****' : MockData.formatAmount(amount);
+  }
+
   // saveHomeBudget 保存首页输入的月总预算。
   saveHomeBudget(): void {
     let amount = Number(this.budgetAmountText);
@@ -124,7 +224,7 @@ export struct HomePage {
       amount = 0;
     }
     if (isNaN(amount) || amount < 0) {
-      promptAction.showToast({ message: '请输入正确的预算金额' });
+      PageUi.showToast(this.getUIContext(), '请输入正确的预算金额');
       return;
     }
     let settings: BudgetSettingsModel = {
@@ -133,14 +233,14 @@ export struct HomePage {
       categoryBudgets: this.budgetSettings.categoryBudgets,
       updatedAt: MockData.getCurrentDateText() + ' 00:00:00'
     };
-    BudgetService.saveSettings(getContext(this) as common.UIAbilityContext, settings)
+    BudgetService.saveSettings(PageUi.getAbilityContext(this.getUIContext()), settings)
       .then(() => {
         this.budgetSettings = settings;
         this.showBudgetEditor = false;
-        promptAction.showToast({ message: '预算已更新' });
+        PageUi.showToast(this.getUIContext(), '预算已更新');
       })
       .catch(() => {
-        promptAction.showToast({ message: '预算保存失败' });
+        PageUi.showToast(this.getUIContext(), '预算保存失败');
       });
   }
 
@@ -190,7 +290,7 @@ export struct HomePage {
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start)
       .margin({ left: 12 });
-      Text((record.type === RecordType.Income ? '+' : '-') + MockData.formatAmount(record.amount))
+      Text((record.type === RecordType.Income ? '+' : '-') + this.formatPrivateAmount(record.amount))
         .fontSize(16)
         .fontWeight(FontWeight.Bold)
         .fontColor(record.type === RecordType.Income ? AppTheme.colors.incomeGreen : AppTheme.colors.expenseOrange);
@@ -219,7 +319,7 @@ export struct HomePage {
           .fontColor(AppTheme.colors.normalText)
           .layoutWeight(1)
           .margin({ left: 8 });
-        Text(MockData.formatAmount(this.getCategoryExpense(budget.categoryId)) + '/' + MockData.formatAmount(budget.amount))
+        Text(this.formatPrivateAmount(this.getCategoryExpense(budget.categoryId)) + '/' + this.formatPrivateAmount(budget.amount))
           .fontSize(12)
           .fontColor(this.getCategoryExpense(budget.categoryId) > budget.amount ? AppTheme.colors.warningRed : AppTheme.colors.secondaryText);
       }
@@ -229,12 +329,55 @@ export struct HomePage {
       Progress({ value: this.getCategoryBudgetRate(budget), total: 100, type: ProgressType.Linear })
         .width('100%')
         .height(5)
-        .color(this.getCategoryExpense(budget.categoryId) > budget.amount ? AppTheme.colors.warningRed : AppTheme.colors.primaryOrange)
+        .color(this.getCategoryBudgetColor(budget))
         .backgroundColor(AppTheme.colors.lightOrangeBackground)
         .borderRadius(3);
+      if (this.hasCategoryBudgetReminder(budget)) {
+        Text(this.getCategoryBudgetReminderText(budget))
+          .fontSize(11)
+          .fontColor(this.getCategoryBudgetColor(budget))
+          .margin({ top: 6 });
+      }
     }
     .width('100%')
     .margin({ top: 10 });
+  }
+
+  // budgetReminder 渲染预算提醒信息。
+  @Builder
+  budgetReminder(title: string, hint: string, color: string) {
+    Row() {
+      Text('!')
+        .fontSize(13)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(AppTheme.colors.whiteText)
+        .textAlign(TextAlign.Center)
+        .width(24)
+        .height(24)
+        .borderRadius(12)
+        .backgroundColor(color);
+      Column() {
+        Text(title)
+          .fontSize(13)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(color);
+        Text(hint)
+          .fontSize(12)
+          .fontColor(AppTheme.colors.normalText)
+          .margin({ top: 4 })
+          .maxLines(2)
+          .textOverflow({ overflow: TextOverflow.Ellipsis });
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
+      .margin({ left: 10 });
+    }
+    .width('100%')
+    .padding(12)
+    .backgroundColor(AppTheme.colors.lightOrangeBackground)
+    .borderRadius(12)
+    .margin({ top: 12 })
+    .alignItems(VerticalAlign.Center)
   }
 
   // emptyToday 渲染首页今日无账单空状态。
@@ -301,7 +444,7 @@ export struct HomePage {
                 .fontSize(14)
                 .fontColor(AppTheme.colors.whiteText)
                 .opacity(0.9);
-              Text(MockData.formatAmount(this.getCurrentMonthExpense()))
+              Text(this.formatPrivateAmount(this.getCurrentMonthExpense()))
                 .fontSize(34)
                 .fontWeight(FontWeight.Bold)
                 .fontColor(AppTheme.colors.whiteText)
@@ -312,7 +455,7 @@ export struct HomePage {
                     .fontSize(12)
                     .fontColor(AppTheme.colors.whiteText)
                     .opacity(0.8);
-                  Text(MockData.formatAmount(this.getCurrentMonthIncome()))
+                  Text(this.formatPrivateAmount(this.getCurrentMonthIncome()))
                     .fontSize(15)
                     .fontWeight(FontWeight.Bold)
                     .fontColor(AppTheme.colors.whiteText)
@@ -325,7 +468,7 @@ export struct HomePage {
                     .fontSize(12)
                     .fontColor(AppTheme.colors.whiteText)
                     .opacity(0.8);
-                  Text(MockData.formatAmount(this.getBudgetRemainAmount()))
+                  Text(this.formatPrivateAmount(this.getBudgetRemainAmount()))
                     .fontSize(15)
                     .fontWeight(FontWeight.Bold)
                     .fontColor(AppTheme.colors.whiteText)
@@ -372,7 +515,7 @@ export struct HomePage {
 
         Column() {
           Row() {
-            Text('预算 ' + MockData.formatAmount(this.budgetSettings.totalAmount))
+            Text('预算 ' + this.formatPrivateAmount(this.budgetSettings.totalAmount))
               .fontSize(15)
               .fontWeight(FontWeight.Bold)
               .fontColor(AppTheme.colors.titleText);
@@ -401,6 +544,20 @@ export struct HomePage {
           Text(this.getBudgetRemainText())
             .fontSize(13)
             .fontColor(this.getBudgetColor());
+          if (this.hasTotalBudgetReminder()) {
+            this.budgetReminder(
+              this.getTotalBudgetReminderTitle(),
+              this.getTotalBudgetReminderHint(),
+              this.getTotalBudgetReminderColor()
+            );
+          }
+          if (this.getCategoryBudgetReminderCount() > 0) {
+            this.budgetReminder(
+              '分类预算提醒',
+              this.getCategoryBudgetReminderSummary(),
+              this.getCategoryBudgetReminderCount() > 1 ? AppTheme.colors.warningRed : AppTheme.colors.expenseOrange
+            );
+          }
           if (this.showBudgetEditor) {
             Row() {
               TextInput({ text: this.budgetAmountText, placeholder: '输入本月预算' })

@@ -1,5 +1,5 @@
 import { common } from '@kit.AbilityKit';
-import { promptAction, router } from '@kit.ArkUI';
+import { PageUi } from './PageUi';
 import { PendingRecord, PendingRecordStatus, PendingRecordType } from '../models/PendingRecord';
 import { PendingRecordService } from '../services/PendingRecordService';
 import { MockData } from '../mock/MockData';
@@ -30,7 +30,7 @@ struct PendingRecordPage {
 
   // loadRecords 从本地存储刷新待确认账单列表。
   loadRecords(): void {
-    PendingRecordService.loadPendingRecords(getContext(this) as common.UIAbilityContext)
+    PendingRecordService.loadPendingRecords(PageUi.getAbilityContext(this.getUIContext()))
       .then(() => {
         this.refreshTick = this.refreshTick + 1;
       });
@@ -43,24 +43,24 @@ struct PendingRecordPage {
 
   // saveRecord 保存待确认账单为正式账单。
   saveRecord(record: PendingRecord): void {
-    PendingRecordService.savePendingRecord(record.id, getContext(this) as common.UIAbilityContext)
+    PendingRecordService.savePendingRecord(record.id, PageUi.getAbilityContext(this.getUIContext()))
       .then((success: boolean) => {
         if (success) {
           this.refreshTick = this.refreshTick + 1;
-          promptAction.showToast({ message: '已保存到账本' });
+          PageUi.showToast(this.getUIContext(), '已保存到账本');
         } else {
-          promptAction.showToast({ message: '保存失败，请检查金额和分类' });
+          PageUi.showToast(this.getUIContext(), '保存失败，请检查金额和分类');
         }
       });
   }
 
   // ignoreRecord 忽略待确认账单。
   ignoreRecord(record: PendingRecord): void {
-    PendingRecordService.ignorePendingRecord(record.id, getContext(this) as common.UIAbilityContext)
+    PendingRecordService.ignorePendingRecord(record.id, PageUi.getAbilityContext(this.getUIContext()))
       .then((success: boolean) => {
         if (success) {
           this.refreshTick = this.refreshTick + 1;
-          promptAction.showToast({ message: '已忽略' });
+          PageUi.showToast(this.getUIContext(), '已忽略');
         }
       });
   }
@@ -68,7 +68,7 @@ struct PendingRecordPage {
   // editRecord 跳转到确认账单页面。
   editRecord(record: PendingRecord): void {
     PendingRecordService.currentEditingPendingRecordId = record.id;
-    router.pushUrl({ url: 'pages/ConfirmPendingRecordPage' });
+    PageUi.pushUrl(this.getUIContext(), 'pages/ConfirmPendingRecordPage');
   }
 
   // getStatusLabel 返回状态中文文案。
@@ -249,7 +249,7 @@ struct PendingRecordPage {
             .width(40)
             .height(40)
             .textAlign(TextAlign.Center)
-            .onClick(() => router.back());
+            .onClick(() => PageUi.back(this.getUIContext()));
           Text('待确认账单')
             .fontSize(20)
             .fontWeight(FontWeight.Bold)

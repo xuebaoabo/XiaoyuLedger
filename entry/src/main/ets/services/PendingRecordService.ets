@@ -88,6 +88,13 @@ export class PendingRecordService {
     return PendingRecordService.pendingRecords.filter((record: PendingRecord) => !record.isDeleted);
   }
 
+  // savePendingRecords 用于数据备份恢复时覆盖本地待确认账单。
+  static async savePendingRecords(context: common.Context, records: PendingRecord[]): Promise<void> {
+    PendingRecordService.pendingRecords = PendingRecordService.removeInvalidRecords(records);
+    PendingRecordService.loaded = true;
+    await PendingRecordService.persistPendingRecords(context);
+  }
+
   // getPendingRecordById 根据 ID 获取待确认账单。
   static getPendingRecordById(id: string): PendingRecord | null {
     let targetRecord: PendingRecord | null = null;
@@ -174,6 +181,8 @@ export class PendingRecordService {
       accountName: pendingRecord.accountName,
       merchantName: pendingRecord.merchantName,
       remark: remark,
+      tagIds: [],
+      tagNames: '',
       recordTime: recordDate,
       source: '支付通知辅助记账',
       sourcePendingRecordId: pendingRecord.id,

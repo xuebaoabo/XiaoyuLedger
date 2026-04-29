@@ -1,31 +1,101 @@
-import { promptAction, router } from '@kit.ArkUI';
+import { common } from '@kit.AbilityKit';
+import { PageUi } from './PageUi';
+import { CloudUserProfile } from '../models/CloudAccountModel';
 import { MockData, ProfileFeature } from '../mock/MockData';
+import { CloudAccountService } from '../services/CloudAccountService';
 import { AppTheme } from '../theme/AppTheme';
 
 // ProfilePage 展示未登录状态和设置入口。
 @Component
 export struct ProfilePage {
+  @State profileName: string = '未登录';
+  @State profileSubtitle: string = '登录后可开启云备份';
+
+  // aboutToAppear 进入我的页面时加载账号状态。
+  aboutToAppear(): void {
+    this.refreshProfileState();
+  }
+
+  // onPageShow 从账号页返回时刷新账号状态。
+  onPageShow(): void {
+    this.refreshProfileState();
+  }
+
+  // refreshProfileState 刷新我的页面账号展示。
+  refreshProfileState(): void {
+    CloudAccountService.loadUser(PageUi.getAbilityContext(this.getUIContext()))
+      .then((user: CloudUserProfile | null) => {
+        if (user === null) {
+          this.profileName = '未登录';
+          this.profileSubtitle = '登录后可开启云备份';
+          return;
+        }
+        this.profileName = user.displayName;
+        this.profileSubtitle = user.provider;
+      })
+      .catch(() => {
+        this.profileName = '未登录';
+        this.profileSubtitle = '账号状态加载失败';
+      });
+  }
+
+  // getAvatarText 返回头像占位文字。
+  getAvatarText(): string {
+    if (this.profileName.length === 0 || this.profileName === '未登录') {
+      return '小';
+    }
+    return this.profileName.substring(0, 1);
+  }
+
   // showComingSoon 显示第一阶段未实现功能提示。
   showComingSoon(message: string): void {
-    promptAction.showToast({ message: message });
+    PageUi.showToast(this.getUIContext(), message);
   }
 
   // openFeature 打开我的页面功能入口。
   openFeature(feature: ProfileFeature): void {
+    if (feature.title === '账号与云同步') {
+      PageUi.pushUrl(this.getUIContext(), 'pages/CloudAccountPage');
+      return;
+    }
     if (feature.title === '智能记账助手') {
-      router.pushUrl({ url: 'pages/SmartBookkeepingPage' });
+      PageUi.pushUrl(this.getUIContext(), 'pages/SmartBookkeepingPage');
       return;
     }
     if (feature.title === '预算设置') {
-      router.pushUrl({ url: 'pages/BudgetSettingsPage' });
+      PageUi.pushUrl(this.getUIContext(), 'pages/BudgetSettingsPage');
       return;
     }
     if (feature.title === '账户管理') {
-      router.pushUrl({ url: 'pages/AssetsPage' });
+      PageUi.pushUrl(this.getUIContext(), 'pages/AssetsPage');
       return;
     }
     if (feature.title === '分类管理') {
-      router.pushUrl({ url: 'pages/CategoryManagePage' });
+      PageUi.pushUrl(this.getUIContext(), 'pages/CategoryManagePage');
+      return;
+    }
+    if (feature.title === '账单模板') {
+      PageUi.pushUrl(this.getUIContext(), 'pages/RecordTemplateManagePage');
+      return;
+    }
+    if (feature.title === '周期账单') {
+      PageUi.pushUrl(this.getUIContext(), 'pages/RecurringRecordPage');
+      return;
+    }
+    if (feature.title === '账单标签') {
+      PageUi.pushUrl(this.getUIContext(), 'pages/RecordTagManagePage');
+      return;
+    }
+    if (feature.title === '数据备份' || feature.title === '数据导出') {
+      PageUi.pushUrl(this.getUIContext(), 'pages/DataBackupPage');
+      return;
+    }
+    if (feature.title === '主题设置') {
+      PageUi.pushUrl(this.getUIContext(), 'pages/ThemeSettingsPage');
+      return;
+    }
+    if (feature.title === '关于应用') {
+      PageUi.pushUrl(this.getUIContext(), 'pages/AboutPage');
       return;
     }
     this.showComingSoon('后续支持' + feature.title);
@@ -71,7 +141,7 @@ export struct ProfilePage {
           .margin({ bottom: 18 });
 
         Row() {
-          Text('小')
+          Text(this.getAvatarText())
             .fontSize(24)
             .fontWeight(FontWeight.Bold)
             .fontColor(AppTheme.colors.whiteText)
@@ -81,11 +151,11 @@ export struct ProfilePage {
             .borderRadius(29)
             .backgroundColor(AppTheme.colors.primaryOrange);
           Column() {
-            Text('未登录')
+            Text(this.profileName)
               .fontSize(18)
               .fontWeight(FontWeight.Bold)
               .fontColor(AppTheme.colors.titleText);
-            Text('登录后可开启云备份')
+            Text(this.profileSubtitle)
               .fontSize(13)
               .fontColor(AppTheme.colors.secondaryText)
               .margin({ top: 5 });
@@ -93,14 +163,14 @@ export struct ProfilePage {
           .layoutWeight(1)
           .alignItems(HorizontalAlign.Start)
           .margin({ left: 14 });
-          Button('立即登录')
+          Button(this.profileName === '未登录' ? '立即登录' : '云同步')
             .height(34)
             .fontSize(13)
             .fontColor(AppTheme.colors.whiteText)
             .backgroundColor(AppTheme.colors.primaryOrange)
             .borderRadius(17)
             .padding({ left: 14, right: 14 })
-            .onClick(() => this.showComingSoon('后续支持账号登录'));
+            .onClick(() => PageUi.pushUrl(this.getUIContext(), 'pages/CloudAccountPage'));
         }
         .width('100%')
         .padding(18)

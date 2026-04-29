@@ -6,3 +6,6 @@ entry/build/
 *.hap
 *.hsp
 *.app
+cert/
+entry/agconnect-services.json
+entry/src/main/resources/rawfile/agconnect-services.json

@@ -1,5 +1,10 @@
 // AppTheme 统一维护小宇记账第一阶段的暖色主题 token。
 export class AppTheme {
+  static readonly defaultPrimaryColor: string = '#FF7A1A';
+  static readonly yellowPrimaryColor: string = '#FFD45A';
+  static readonly greenPrimaryColor: string = '#5ED6A4';
+  static readonly bluePrimaryColor: string = '#58AFFF';
+
   static readonly colors: ThemeColors = {
     primaryOrange: '#FF7A1A',
     primaryOrangeLight: '#FFA24D',
@@ -36,6 +41,73 @@ export class AppTheme {
     tabBar: 22,
     icon: 14
   };
+
+  // getPrimaryColorOptions 返回主题设置页可选择的主色。
+  static getPrimaryColorOptions(): string[] {
+    return [
+      AppTheme.defaultPrimaryColor,
+      AppTheme.yellowPrimaryColor,
+      AppTheme.greenPrimaryColor,
+      AppTheme.bluePrimaryColor
+    ];
+  }
+
+  // applyPrimaryColor 将用户选择的主色应用到全局颜色 token。
+  static applyPrimaryColor(color: string): void {
+    let primaryColor = AppTheme.normalizePrimaryColor(color);
+    AppTheme.colors.primaryOrange = primaryColor;
+    AppTheme.colors.expenseOrange = primaryColor;
+    AppTheme.colors.primaryOrangeLight = AppTheme.getPrimaryLightColor(primaryColor);
+    AppTheme.colors.primaryOrangeDark = AppTheme.getPrimaryDarkColor(primaryColor);
+    AppTheme.colors.lightOrangeBackground = AppTheme.getPrimaryBackgroundColor(primaryColor);
+  }
+
+  // normalizePrimaryColor 兼容旧数据和异常主题色。
+  static normalizePrimaryColor(color: string): string {
+    if (color === AppTheme.yellowPrimaryColor || color === AppTheme.greenPrimaryColor || color === AppTheme.bluePrimaryColor) {
+      return color;
+    }
+    return AppTheme.defaultPrimaryColor;
+  }
+
+  private static getPrimaryLightColor(color: string): string {
+    if (color === AppTheme.yellowPrimaryColor) {
+      return '#FFE58A';
+    }
+    if (color === AppTheme.greenPrimaryColor) {
+      return '#84E3BC';
+    }
+    if (color === AppTheme.bluePrimaryColor) {
+      return '#82C4FF';
+    }
+    return '#FFA24D';
+  }
+
+  private static getPrimaryDarkColor(color: string): string {
+    if (color === AppTheme.yellowPrimaryColor) {
+      return '#E6AF20';
+    }
+    if (color === AppTheme.greenPrimaryColor) {
+      return '#2FBF83';
+    }
+    if (color === AppTheme.bluePrimaryColor) {
+      return '#2D8AE6';
+    }
+    return '#E95F00';
+  }
+
+  private static getPrimaryBackgroundColor(color: string): string {
+    if (color === AppTheme.yellowPrimaryColor) {
+      return '#FFF6D6';
+    }
+    if (color === AppTheme.greenPrimaryColor) {
+      return '#E8F9F1';
+    }
+    if (color === AppTheme.bluePrimaryColor) {
+      return '#EAF5FF';
+    }
+    return '#FFF0DD';
+  }
 }
 
 // ThemeColors 描述全局颜色 token，方便页面统一取色。
