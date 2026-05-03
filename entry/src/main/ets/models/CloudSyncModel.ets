@@ -17,7 +17,8 @@ export enum CloudSyncEntityType {
   RecordTag = 'record_tag',
   RecordTemplate = 'record_template',
   RecurringRecord = 'recurring_record',
-  ThemeSettings = 'theme_settings'
+  ThemeSettings = 'theme_settings',
+  PayloadChunk = 'payload_chunk'
 }
 
 // CloudSyncState 记录云同步开关和最近一次同步准备结果。

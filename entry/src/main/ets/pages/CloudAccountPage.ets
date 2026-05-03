@@ -207,6 +207,52 @@ struct CloudAccountPage {
       });
   }
 
+  // downloadFromCloud 将云端账本恢复到本地。
+  downloadFromCloud(): void {
+    if (!this.isSignedIn) {
+      PageUi.showToast(this.getUIContext(), '请先登录账号');
+      return;
+    }
+    if (this.isBusy) {
+      return;
+    }
+    this.isBusy = true;
+    CloudSyncService.downloadFromCloud(PageUi.getAbilityContext(this.getUIContext()))
+      .then((count: number) => {
+        this.isBusy = false;
+        this.refreshState();
+        PageUi.showToast(this.getUIContext(), '已获取 ' + count.toString() + ' 个云端实体');
+      })
+      .catch((error: Error) => {
+        this.isBusy = false;
+        this.refreshState();
+        PageUi.showToast(this.getUIContext(), error.message.length > 0 ? error.message : '云端获取失败');
+      });
+  }
+
+  // syncBothWays 合并本地和云端数据。
+  syncBothWays(): void {
+    if (!this.isSignedIn) {
+      PageUi.showToast(this.getUIContext(), '请先登录账号');
+      return;
+    }
+    if (this.isBusy) {
+      return;
+    }
+    this.isBusy = true;
+    CloudSyncService.syncBothWays(PageUi.getAbilityContext(this.getUIContext()))
+      .then((count: number) => {
+        this.isBusy = false;
+        this.refreshState();
+        PageUi.showToast(this.getUIContext(), '已双向同步 ' + count.toString() + ' 个实体');
+      })
+      .catch((error: Error) => {
+        this.isBusy = false;
+        this.refreshState();
+        PageUi.showToast(this.getUIContext(), error.message.length > 0 ? error.message : '双向同步失败');
+      });
+  }
+
 
   // getAvatarText 获取头像占位文字。
   getAvatarText(): string {
@@ -419,6 +465,26 @@ struct CloudAccountPage {
             .borderRadius(AppTheme.radius.button)
             .margin({ top: 10 })
             .onClick(() => this.uploadToCloud());
+          Button(this.isBusy ? '获取中' : '从云端获取')
+            .width('100%')
+            .height(44)
+            .fontSize(15)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(AppTheme.colors.primaryOrange)
+            .backgroundColor(AppTheme.colors.lightOrangeBackground)
+            .borderRadius(AppTheme.radius.button)
+            .margin({ top: 10 })
+            .onClick(() => this.downloadFromCloud());
+          Button(this.isBusy ? '同步中' : '本地云端双向同步')
+            .width('100%')
+            .height(44)
+            .fontSize(15)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(AppTheme.colors.whiteText)
+            .backgroundColor(AppTheme.colors.primaryOrange)
+            .borderRadius(AppTheme.radius.button)
+            .margin({ top: 10 })
+            .onClick(() => this.syncBothWays());
         }
         .width('100%')
         .padding(16)

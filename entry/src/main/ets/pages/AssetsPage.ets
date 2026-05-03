@@ -37,6 +37,7 @@ struct AssetsPage {
   @State transferAmountText: string = '';
   @State transferRemarkText: string = '';
   @State selectedFlowAccountId: string = 'acc-cash';
+  @State assetDataVersion: number = 0;
   segments: string[] = ['总览', '账户', '流水', '转账'];
   accountTypes: string[] = ['现金', '银行卡', '第三方账户', '信用账户', '其他账户'];
   accountIcons: string[] = ['现', '卡', '支', '微', '信', '储', '账', '钱'];
@@ -72,6 +73,7 @@ struct AssetsPage {
       })
       .then((records: LedgerRecord[]) => {
         this.records = records;
+        this.assetDataVersion++;
       })
       .catch(() => {
         PageUi.showToast(this.getUIContext(), '资产数据加载失败');
@@ -982,7 +984,7 @@ struct AssetsPage {
           if (index < this.getAccountFlowItems().length - 1) {
             Divider().height(1).color(AppTheme.colors.divider);
           }
-        }, (item: AccountFlowItem) => item.id)
+        }, (item: AccountFlowItem) => item.id + '_v' + this.assetDataVersion)
       }
     }
     .width('100%')
@@ -1047,7 +1049,7 @@ struct AssetsPage {
           if (index < this.accounts.length - 1) {
             Divider().height(1).color(AppTheme.colors.divider);
           }
-        }, (account: AccountModel) => account.id)
+        }, (account: AccountModel) => account.id + '_v' + this.assetDataVersion)
       }
     }
     .width('100%')
@@ -1075,7 +1077,7 @@ struct AssetsPage {
           if (index < this.transfers.length - 1) {
             Divider().height(1).color(AppTheme.colors.divider);
           }
-        }, (transfer: AccountTransferModel) => transfer.id)
+        }, (transfer: AccountTransferModel) => transfer.id + '_v' + this.assetDataVersion)
       }
     }
     .width('100%')

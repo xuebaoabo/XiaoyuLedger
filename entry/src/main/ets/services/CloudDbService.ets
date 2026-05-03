@@ -110,6 +110,8 @@ export class CloudDbService {
         return CloudSyncEntityType.RecurringRecord;
       case CloudSyncEntityType.ThemeSettings:
         return CloudSyncEntityType.ThemeSettings;
+      case CloudSyncEntityType.PayloadChunk:
+        return CloudSyncEntityType.PayloadChunk;
       default:
         return null;
     }

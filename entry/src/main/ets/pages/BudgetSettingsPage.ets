@@ -111,6 +111,8 @@ struct BudgetSettingsPage {
     };
     BudgetService.saveSettings(PageUi.getAbilityContext(this.getUIContext()), settings)
       .then(() => {
+        let currentVersion = AppStorage.get<number>('xiaoyu_data_refresh_version') ?? 0;
+        AppStorage.setOrCreate('xiaoyu_data_refresh_version', currentVersion + 1);
         PageUi.showToast(this.getUIContext(), '预算已保存');
         PageUi.back(this.getUIContext());
       })

@@ -608,7 +608,7 @@ export struct StatisticsPage {
         .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 });
       }
       .width('100%')
-      .padding({ left: 18, right: 18, top: 18, bottom: 22 })
+      .padding({ left: 18, right: 18, top: 18, bottom: 118 })
     }
     .width('100%')
     .height('100%')

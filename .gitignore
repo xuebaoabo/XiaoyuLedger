@@ -9,3 +9,4 @@ entry/build/
 cert/
 entry/agconnect-services.json
 entry/src/main/resources/rawfile/agconnect-services.json
+entry/src/main/resources/rawfile/agconnect-auth-secret.json

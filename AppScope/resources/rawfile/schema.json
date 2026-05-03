@@ -1,1 +1,157 @@
-{"schemaVersion":1,"objectTypes":[{"objectTypeName":"CloudSyncEntity","fields":[{"fieldName":"id","fieldType":"String","belongPrimaryKey":true,"notNull":true,"isNeedEncrypt":false,"isSensitive":false},{"fieldName":"userId","fieldType":"String","belongPrimaryKey":false,"notNull":true,"isNeedEncrypt":false,"isSensitive":false,"defaultValue":""},{"fieldName":"entityType","fieldType":"String","belongPrimaryKey":false,"notNull":true,"isNeedEncrypt":false,"isSensitive":false,"defaultValue":""},{"fieldName":"entityId","fieldType":"String","belongPrimaryKey":false,"notNull":true,"isNeedEncrypt":false,"isSensitive":false,"defaultValue":""},{"fieldName":"payloadText","fieldType":"String","belongPrimaryKey":false,"notNull":true,"isNeedEncrypt":false,"isSensitive":false,"defaultValue":""},{"fieldName":"updatedAt","fieldType":"String","belongPrimaryKey":false,"notNull":true,"isNeedEncrypt":false,"isSensitive":false,"defaultValue":""},{"fieldName":"isDeleted","fieldType":"Boolean","belongPrimaryKey":false,"notNull":true,"isNeedEncrypt":false,"isSensitive":false,"defaultValue":"false"}],"indexes":[{"indexName":"idx_user_entityId","indexList":[{"fieldName":"userId","sortType":"ASC"},{"fieldName":"entityId","sortType":"ASC"}]},{"indexName":"idx_userId","indexList":[{"fieldName":"userId","sortType":"ASC"}]},{"indexName":"idx_user_entity","indexList":[{"fieldName":"userId","sortType":"ASC"},{"fieldName":"entityType","sortType":"ASC"}]},{"indexName":"idx_user_updated","indexList":[{"fieldName":"userId","sortType":"ASC"},{"fieldName":"updatedAt","sortType":"ASC"}]}]}],"permissions":[{"objectTypeName":"CloudSyncEntity","permissions":[{"role":"World","rights":[]},{"role":"Authenticated","rights":["Read","Upsert","Delete"]},{"role":"Creator","rights":["Read","Upsert","Delete"]},{"role":"Administrator","rights":["Read","Upsert","Delete"]}]}]}
+{
+  "schemaVersion": 1,
+  "objectTypes": [
+    {
+      "objectTypeName": "CloudSyncEntity",
+      "fields": [
+        {
+          "fieldName": "id",
+          "fieldType": "String",
+          "belongPrimaryKey": true,
+          "notNull": true,
+          "isNeedEncrypt": false,
+          "isSensitive": false
+        },
+        {
+          "fieldName": "userId",
+          "fieldType": "String",
+          "belongPrimaryKey": false,
+          "notNull": true,
+          "isNeedEncrypt": false,
+          "isSensitive": false,
+          "defaultValue": ""
+        },
+        {
+          "fieldName": "entityType",
+          "fieldType": "String",
+          "belongPrimaryKey": false,
+          "notNull": true,
+          "isNeedEncrypt": false,
+          "isSensitive": false,
+          "defaultValue": ""
+        },
+        {
+          "fieldName": "entityId",
+          "fieldType": "String",
+          "belongPrimaryKey": false,
+          "notNull": true,
+          "isNeedEncrypt": false,
+          "isSensitive": false,
+          "defaultValue": ""
+        },
+        {
+          "fieldName": "payloadText",
+          "fieldType": "String",
+          "belongPrimaryKey": false,
+          "notNull": true,
+          "isNeedEncrypt": false,
+          "isSensitive": false,
+          "defaultValue": ""
+        },
+        {
+          "fieldName": "updatedAt",
+          "fieldType": "String",
+          "belongPrimaryKey": false,
+          "notNull": true,
+          "isNeedEncrypt": false,
+          "isSensitive": false,
+          "defaultValue": ""
+        },
+        {
+          "fieldName": "isDeleted",
+          "fieldType": "Boolean",
+          "belongPrimaryKey": false,
+          "notNull": true,
+          "isNeedEncrypt": false,
+          "isSensitive": false,
+          "defaultValue": "false"
+        }
+      ],
+      "indexes": [
+        {
+          "indexName": "idx_user_entityId",
+          "indexList": [
+            {
+              "fieldName": "userId",
+              "sortType": "ASC"
+            },
+            {
+              "fieldName": "entityId",
+              "sortType": "ASC"
+            }
+          ]
+        },
+        {
+          "indexName": "idx_userId",
+          "indexList": [
+            {
+              "fieldName": "userId",
+              "sortType": "ASC"
+            }
+          ]
+        },
+        {
+          "indexName": "idx_user_entity",
+          "indexList": [
+            {
+              "fieldName": "userId",
+              "sortType": "ASC"
+            },
+            {
+              "fieldName": "entityType",
+              "sortType": "ASC"
+            }
+          ]
+        },
+        {
+          "indexName": "idx_user_updated",
+          "indexList": [
+            {
+              "fieldName": "userId",
+              "sortType": "ASC"
+            },
+            {
+              "fieldName": "updatedAt",
+              "sortType": "ASC"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "permissions": [
+    {
+      "objectTypeName": "CloudSyncEntity",
+      "permissions": [
+        {
+          "role": "World",
+          "rights": []
+        },
+        {
+          "role": "Authenticated",
+          "rights": [
+            "Read",
+            "Upsert",
+            "Delete"
+          ]
+        },
+        {
+          "role": "Creator",
+          "rights": [
+            "Read",
+            "Upsert",
+            "Delete"
+          ]
+        },
+        {
+          "role": "Administrator",
+          "rights": [
+            "Read",
+            "Upsert",
+            "Delete"
+          ]
+        }
+      ]
+    }
+  ]
+}

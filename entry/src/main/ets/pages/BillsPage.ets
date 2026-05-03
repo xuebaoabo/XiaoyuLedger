@@ -319,16 +319,7 @@ export struct BillsPage {
     return selectedRecord;
   }
 
-  // deleteDetailRecord 删除详情页当前账单。
-  deleteDetailRecord(record: LedgerRecord): void {
-    if (!this.confirmDeleteRecord(record.id)) {
-      return;
-    }
-    this.detailRecordId = '';
-    this.cancelEdit();
-    this.closeSwipeActions();
-    this.onRecordDeleted(record.id);
-  }
+
 
   // getRecordAmountText 返回账单金额展示文案。
   getRecordAmountText(record: LedgerRecord): string {
@@ -998,32 +989,7 @@ export struct BillsPage {
     .alignItems(VerticalAlign.Center)
   }
 
-  // detailActionBar 渲染账单详情操作按钮。
-  @Builder
-  detailActionBar(record: LedgerRecord) {
-    Row() {
-      Button(this.pendingDeleteRecordId === record.id ? '确认删除' : '删除')
-        .height(46)
-        .fontSize(15)
-        .fontColor(AppTheme.colors.warningRed)
-        .backgroundColor('#FFFFEFEF')
-        .borderRadius(AppTheme.radius.button)
-        .layoutWeight(1)
-        .onClick(() => this.deleteDetailRecord(record));
-      Button('编辑')
-        .height(46)
-        .fontSize(15)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(AppTheme.colors.whiteText)
-        .backgroundColor(AppTheme.colors.primaryOrange)
-        .borderRadius(AppTheme.radius.button)
-        .layoutWeight(1)
-        .margin({ left: 10 })
-        .onClick(() => this.startEdit(record));
-    }
-    .width('100%')
-    .margin({ top: 14 });
-  }
+
 
   // recordDetailPage 渲染账单详情页。
   @Builder
@@ -1101,11 +1067,9 @@ export struct BillsPage {
             .backgroundColor(AppTheme.colors.cardBackground)
             .borderRadius(AppTheme.radius.card)
             .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 });
-
-            this.detailActionBar(record);
           }
           .width('100%')
-          .padding({ bottom: 22 });
+          .padding({ bottom: 118 });
         }
         .width('100%')
         .layoutWeight(1)
@@ -1456,7 +1420,7 @@ export struct BillsPage {
             this.editPanel();
           }
           .width('100%')
-          .padding({ bottom: 22 });
+          .padding({ bottom: 118 });
         }
         .width('100%')
         .layoutWeight(1)
@@ -1646,7 +1610,7 @@ export struct BillsPage {
         }
         .width('100%')
         .constraintSize({ minHeight: '100%' })
-        .padding({ left: 18, right: 18, top: 18, bottom: 22 })
+        .padding({ left: 18, right: 18, top: 18, bottom: 118 })
         }
         .width('100%')
         .layoutWeight(1)

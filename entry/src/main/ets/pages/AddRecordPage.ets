@@ -815,33 +815,36 @@ export struct AddRecordPage {
           .borderRadius(AppTheme.radius.card)
           .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
           .margin({ bottom: 18 });
+
+          // 操作按钮随表单内容滚动，避免固定悬停在底部导航栏上方。
+          Row() {
+            Button('存为模板')
+              .height(52)
+              .fontSize(15)
+              .fontColor(AppTheme.colors.primaryOrange)
+              .backgroundColor(AppTheme.colors.lightOrangeBackground)
+              .borderRadius(AppTheme.radius.button)
+              .layoutWeight(1)
+              .onClick(() => this.saveCurrentTemplate());
+            Button('保存')
+              .height(52)
+              .fontSize(17)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(AppTheme.colors.whiteText)
+              .backgroundColor(AppTheme.colors.primaryOrange)
+              .borderRadius(AppTheme.radius.button)
+              .layoutWeight(2)
+              .margin({ left: 10 })
+              .onClick(() => this.saveRecord());
+          }
+          .width('100%')
+          .alignItems(VerticalAlign.Center);
         }
+        .width('100%')
+        .padding({ bottom: 118 })
       }
       .layoutWeight(1)
       .width('100%');
-
-      Row() {
-        Button('存为模板')
-          .height(52)
-          .fontSize(15)
-          .fontColor(AppTheme.colors.primaryOrange)
-          .backgroundColor(AppTheme.colors.lightOrangeBackground)
-          .borderRadius(AppTheme.radius.button)
-          .layoutWeight(1)
-          .onClick(() => this.saveCurrentTemplate());
-        Button('保存')
-          .height(52)
-          .fontSize(17)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(AppTheme.colors.whiteText)
-          .backgroundColor(AppTheme.colors.primaryOrange)
-          .borderRadius(AppTheme.radius.button)
-          .layoutWeight(2)
-          .margin({ left: 10 })
-          .onClick(() => this.saveRecord());
-      }
-        .width('100%')
-        .alignItems(VerticalAlign.Center);
     }
     .width('100%')
     .height('100%')

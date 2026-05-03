@@ -1,4 +1,3 @@
-import { common } from '@kit.AbilityKit';
 import { PageUi } from './PageUi';
 import { AccountModel } from '../models/AccountModel';
 import { CategoryModel } from '../models/CategoryModel';
@@ -16,6 +15,8 @@ import { BillsPage } from './BillsPage';
 import { HomePage } from './HomePage';
 import { ProfilePage } from './ProfilePage';
 import { StatisticsPage } from './StatisticsPage';
+import { HdsNavigation, HdsTabs, HdsTabsController, hdsMaterial } from '@kit.UIDesignKit';
+import { SymbolGlyphModifier } from '@kit.ArkUI';
 
 // Index 是应用主入口，承载五个底部导航页面。
 @Entry
@@ -29,7 +30,13 @@ struct Index {
   @State themePrimaryColor: string = AppTheme.defaultPrimaryColor;
   @State billsEditingRecordId: string = '';
   @State billsDetailRecordId: string = '';
-  tabsController: TabsController = new TabsController();
+  @StorageLink('xiaoyu_data_refresh_version') @Watch('handleDataRefresh')
+  dataRefreshVersion: number = 0;
+  @StorageLink('xiaoyu_theme_refresh_version') @Watch('handleThemeRefresh')
+  themeRefreshVersion: number = 0;
+  private scrollerForScroll: Scroller = new Scroller();
+  private controller: HdsTabsController = new HdsTabsController();
+  private hasCheckedStartupGuide: boolean = false;
 
   // aboutToAppear 进入主页面时加载本地账单、账户和分类。
   aboutToAppear(): void {
@@ -37,6 +44,7 @@ struct Index {
     this.loadAccounts();
     this.loadCategories();
     this.loadThemeSettings();
+    this.showStartupGuideOnce();
   }
 
   // onPageShow 从独立页面返回时刷新可能被导入恢复的数据。
@@ -44,6 +52,18 @@ struct Index {
     this.loadRecords();
     this.loadAccounts();
     this.loadCategories();
+    this.loadThemeSettings();
+  }
+
+  // handleDataRefresh 响应其他页面保存账单、账户或分类后的刷新信号。
+  handleDataRefresh(): void {
+    this.loadRecords();
+    this.loadAccounts();
+    this.loadCategories();
+  }
+
+  // handleThemeRefresh 响应主题设置页面保存后的刷新信号。
+  handleThemeRefresh(): void {
     this.loadThemeSettings();
   }
 
@@ -93,10 +113,19 @@ struct Index {
       });
   }
 
+  // showStartupGuideOnce 首次启动时展示一次使用引导，帮助新用户理解权限和云同步入口。
+  showStartupGuideOnce(): void {
+    if (this.hasCheckedStartupGuide) {
+      return;
+    }
+    this.hasCheckedStartupGuide = true;
+    let context = PageUi.getAbilityContext(this.getUIContext());
+  }
+
   // switchTab 统一处理底部导航和页面内快捷入口的切换。
   switchTab(index: number): void {
     this.selectedIndex = index;
-    this.tabsController.changeIndex(index);
+    this.controller.changeIndex(index);
   }
 
   // onBackPress 统一处理底部页内部返回，只有最外层首页才交给系统退出。
@@ -129,8 +158,10 @@ struct Index {
           .then(() => markedRecord);
       })
       .then((markedRecord: LedgerRecord) => {
-        this.applyRecordAccountChange(markedRecord, 1);
-        PageUi.showToast(this.getUIContext(), '保存成功');
+        return this.applyRecordAccountChange(markedRecord, 1)
+          .then(() => {
+            PageUi.showToast(this.getUIContext(), '保存成功');
+          });
       })
       .catch(() => {
         this.records = previousRecords;
@@ -157,10 +188,13 @@ struct Index {
         this.records = nextRecords;
         return LedgerRepository.saveRecords(context, nextRecords)
           .then(() => {
+            let rollbackPromise: Promise<void> = Promise.resolve();
             if (sourceRecord !== undefined) {
-              this.applyRecordAccountChange(sourceRecord, -1);
+              rollbackPromise = this.applyRecordAccountChange(sourceRecord, -1);
             }
-            this.applyRecordAccountChange(markedRecord, 1);
+            return rollbackPromise.then(() => {
+              return this.applyRecordAccountChange(markedRecord, 1);
+            });
           });
       })
       .then(() => {
@@ -207,8 +241,10 @@ struct Index {
         return LedgerRepository.saveRecords(context, nextRecords);
       })
       .then(() => {
-        this.applyRecordAccountChange(targetDeletedRecord, -1);
-        PageUi.showToast(this.getUIContext(), '删除成功');
+        return this.applyRecordAccountChange(targetDeletedRecord, -1)
+          .then(() => {
+            PageUi.showToast(this.getUIContext(), '删除成功');
+          });
       })
       .catch(() => {
         this.records = previousRecords;
@@ -217,8 +253,9 @@ struct Index {
   }
 
   // applyRecordAccountChange 根据账单增删改同步账户余额。
-  applyRecordAccountChange(record: LedgerRecord, direction: number): void {
-    AccountService.loadAccounts(PageUi.getAbilityContext(this.getUIContext()))
+  // applyRecordAccountChange 返回 Promise，确保调用方可等待账户余额写入完成。
+  applyRecordAccountChange(record: LedgerRecord, direction: number): Promise<void> {
+    return AccountService.loadAccounts(PageUi.getAbilityContext(this.getUIContext()))
       .then((accounts: AccountModel[]) => {
         let nextAccounts = AccountService.applyRecordBalanceChange(accounts, record, direction);
         this.accounts = nextAccounts;
@@ -229,101 +266,214 @@ struct Index {
       });
   }
 
-  // bottomTab 渲染底部导航项，中间记账入口会突出显示。
-  @Builder
-  bottomTab(title: string, icon: string, index: number, center: boolean) {
-    Column() {
-      if (center) {
-        Text(icon)
-          .fontSize(22)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(AppTheme.colors.whiteText)
-          .textAlign(TextAlign.Center)
-          .width(50)
-          .height(50)
-          .borderRadius(25)
-          .backgroundColor(AppTheme.colors.primaryOrange)
-          .shadow({ radius: 10, color: '#338A6A44', offsetX: 0, offsetY: 4 });
-        Text(title)
-          .fontSize(11)
-          .fontColor(this.selectedIndex === index ? AppTheme.colors.primaryOrange : AppTheme.colors.secondaryText)
-          .margin({ top: 2 });
-      } else {
-        Text(icon)
-          .fontSize(22)
-          .fontColor(this.selectedIndex === index ? AppTheme.colors.primaryOrange : AppTheme.colors.weakText)
-          .fontWeight(this.selectedIndex === index ? FontWeight.Bold : FontWeight.Regular);
-        Text(title)
-          .fontSize(11)
-          .fontColor(this.selectedIndex === index ? AppTheme.colors.primaryOrange : AppTheme.colors.secondaryText)
-          .margin({ top: 3 });
-      }
-    }
-    .width('100%')
-    .height(66)
-    .justifyContent(FlexAlign.Center)
-    .alignItems(HorizontalAlign.Center)
-  }
-
   // build 构建带突出记账按钮的底部导航框架。
   build() {
-    Tabs({ barPosition: BarPosition.End, controller: this.tabsController }) {
-      TabContent() {
-        HomePage({
-          records: $records,
-          hideAmounts: $hideHomeAmounts,
-          onSwitchTab: (index: number) => this.switchTab(index)
-        })
-      }
-      .tabBar(this.bottomTab('首页', '首', 0, false))
+    // Tabs({ barPosition: BarPosition.End, controller: this.tabsController }) {
+    //   TabContent() {
+    //     HomePage({
+    //       records: $records,
+    //       hideAmounts: $hideHomeAmounts,
+    //       onSwitchTab: (index: number) => this.switchTab(index)
+    //     })
+    //   }
+    //   .tabBar(this.bottomTab('首页', '首', 0, false))
+    //
+    //   TabContent() {
+    //     Stack({ alignContent: Alignment.TopStart }) {
+    //       BillsPage({
+    //         records: $records,
+    //         accounts: $accounts,
+    //         categories: $categories,
+    //         editingRecordId: $billsEditingRecordId,
+    //         detailRecordId: $billsDetailRecordId,
+    //         onRecordUpdated: (record: LedgerRecord) => this.updateRecord(record),
+    //         onRecordDeleted: (recordId: string) => this.deleteRecord(recordId)
+    //       })
+    //     }
+    //     .width('100%')
+    //     .height('100%')
+    //   }
+    //   .tabBar(this.bottomTab('账单', '账', 1, false))
+    //
+    //   TabContent() {
+    //     AddRecordPage({
+    //       accounts: $accounts,
+    //       categories: $categories,
+    //       onBack: () => this.switchTab(0),
+    //       onRecordSaved: (record: LedgerRecord) => this.saveRecord(record)
+    //     })
+    //   }
+    //   .tabBar(this.bottomTab('记账', '+', 2, true))
+    //
+    //   TabContent() {
+    //     StatisticsPage({ records: $records, accounts: $accounts, categories: $categories })
+    //   }
+    //   .tabBar(this.bottomTab('统计', '统', 3, false))
+    //
+    //   TabContent() {
+    //     ProfilePage()
+    //   }
+    //   .tabBar(this.bottomTab('我的', '我', 4, false))
+    // }
+    // .width('100%')
+    // .height('100%')
+    // .backgroundColor(AppTheme.colors.appBackground)
+    // .barHeight(78)
+    // .barMode(BarMode.Fixed)
+    // .barBackgroundColor(AppTheme.colors.cardBackground)
+    // .scrollable(false)
+    // .animationDuration(160)
+    // .onChange((index: number) => {
+    //   this.selectedIndex = index;
+    // });
 
-      TabContent() {
-        Stack({ alignContent: Alignment.TopStart }) {
-          BillsPage({
+    HdsNavigation() {
+      HdsTabs({ controller: this.controller }) {
+        TabContent() {
+          HomePage({
             records: $records,
-            accounts: $accounts,
-            categories: $categories,
-            editingRecordId: $billsEditingRecordId,
-            detailRecordId: $billsDetailRecordId,
-            onRecordUpdated: (record: LedgerRecord) => this.updateRecord(record),
-            onRecordDeleted: (recordId: string) => this.deleteRecord(recordId)
+            hideAmounts: $hideHomeAmounts,
+            onSwitchTab: (index: number) => this.switchTab(index)
           })
         }
-        .width('100%')
-        .height('100%')
-      }
-      .tabBar(this.bottomTab('账单', '账', 1, false))
+        .tabBar(new BottomTabBarStyle({
+          normal: MENU_CONFIG[0].symbolGlyph, selected: MENU_CONFIG[0].symbolGlyph1
+        }, MENU_CONFIG[0].label))
 
-      TabContent() {
-        AddRecordPage({
-          accounts: $accounts,
-          categories: $categories,
-          onBack: () => this.switchTab(0),
-          onRecordSaved: (record: LedgerRecord) => this.saveRecord(record)
-        })
-      }
-      .tabBar(this.bottomTab('记账', '+', 2, true))
+        TabContent() {
+          Stack({ alignContent: Alignment.TopStart }) {
+            BillsPage({
+              records: $records,
+              accounts: $accounts,
+              categories: $categories,
+              editingRecordId: $billsEditingRecordId,
+              detailRecordId: $billsDetailRecordId,
+              onRecordUpdated: (record: LedgerRecord) => this.updateRecord(record),
+              onRecordDeleted: (recordId: string) => this.deleteRecord(recordId)
+            })
+          }
+          .width('100%')
+          .height('100%')
+        }
+        .tabBar(new BottomTabBarStyle({
+          normal: MENU_CONFIG[1].symbolGlyph, selected: MENU_CONFIG[1].symbolGlyph1
+        }, MENU_CONFIG[1].label))
 
-      TabContent() {
-        StatisticsPage({ records: $records, accounts: $accounts, categories: $categories })
-      }
-      .tabBar(this.bottomTab('统计', '统', 3, false))
+        TabContent() {
+          AddRecordPage({
+            accounts: $accounts,
+            categories: $categories,
+            onBack: () => this.switchTab(0),
+            onRecordSaved: (record: LedgerRecord) => this.saveRecord(record)
+          })
+        }
+        .tabBar(new BottomTabBarStyle({
+          normal: MENU_CONFIG[2].symbolGlyph, selected: MENU_CONFIG[2].symbolGlyph1
+        }, MENU_CONFIG[2].label))
 
-      TabContent() {
-        ProfilePage()
+        TabContent() {
+          StatisticsPage({ records: $records, accounts: $accounts, categories: $categories })
+        }
+        .tabBar(new BottomTabBarStyle({
+          normal: MENU_CONFIG[3].symbolGlyph, selected: MENU_CONFIG[3].symbolGlyph1
+        }, MENU_CONFIG[3].label))
+
+        TabContent() {
+          ProfilePage()
+        }
+        .tabBar(new BottomTabBarStyle({
+          normal: MENU_CONFIG[4].symbolGlyph, selected: MENU_CONFIG[4].symbolGlyph1
+        }, MENU_CONFIG[4].label))
       }
-      .tabBar(this.bottomTab('我的', '我', 4, false))
+      .barOverlap(true)
+      .vertical(false)
+      .scrollable(false)
+      .barPosition(BarPosition.End)
+      .barFloatingStyle({
+        barBottomMargin: 28,
+        systemMaterialEffect: {
+          materialType: hdsMaterial.MaterialType.ADAPTIVE,
+          materialLevel: hdsMaterial.MaterialLevel.ADAPTIVE // 底部悬浮页签沉浸光感效果跟随系统策略自适应
+        }
+      })
+      .onChange((index: number) => {
+        // 同步用户点击沉浸光感底部导航后的当前页状态。
+        this.selectedIndex = index;
+      })
     }
-    .width('100%')
-    .height('100%')
-    .backgroundColor(AppTheme.colors.appBackground)
-    .barHeight(78)
-    .barMode(BarMode.Fixed)
-    .barBackgroundColor(AppTheme.colors.cardBackground)
-    .scrollable(false)
-    .animationDuration(160)
-    .onChange((index: number) => {
-      this.selectedIndex = index;
-    })
+    .mode(NavigationMode.Stack)
+    .bindToScrollable([this.scrollerForScroll])
+    .hideTitleBar(true)
+    .hideBackButton(true)
+    .ignoreLayoutSafeArea([LayoutSafeAreaType.SYSTEM], [LayoutSafeAreaEdge.BOTTOM])
+
+
   }
 }
+
+interface MenuItem {
+  symbolGlyph: SymbolGlyphModifier,
+  symbolGlyph1: SymbolGlyphModifier,
+  label: string,
+  defaultBgColor: ResourceColor,
+  hoverBgColor: ResourceColor,
+  pressBgColor: ResourceColor,
+};
+
+const MENU_CONFIG: MenuItem[] = [
+  {
+    symbolGlyph: new SymbolGlyphModifier($r('sys.symbol.house_fill')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
+      .fontColor([$r('sys.color.ohos_id_color_bottom_tab_icon_off'),
+        $r('sys.color.ohos_id_color_bottom_tab_icon_auxcolor_off02')]),
+    symbolGlyph1: new SymbolGlyphModifier($r('sys.symbol.house_fill')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
+      .fontColor([$r('sys.color.ohos_id_color_activated'), $r('sys.color.ohos_id_color_primary_contrary')]),
+    label: '首页',
+    defaultBgColor: Color.Transparent,
+    hoverBgColor: $r('sys.color.ohos_id_color_hover'),
+    pressBgColor: $r('sys.color.ohos_id_color_click_effect')
+  },
+  {
+    symbolGlyph: new SymbolGlyphModifier($r('sys.symbol.list_square_bill')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
+      .fontColor([$r('sys.color.ohos_id_color_bottom_tab_icon_off'),
+        $r('sys.color.ohos_id_color_bottom_tab_icon_auxcolor_off02')]),
+    symbolGlyph1: new SymbolGlyphModifier($r('sys.symbol.list_square_bill')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
+      .fontColor([$r('sys.color.ohos_id_color_activated'), $r('sys.color.ohos_id_color_primary_contrary')]),
+    label: '账单',
+    defaultBgColor: Color.Transparent,
+    hoverBgColor: $r('sys.color.ohos_id_color_hover'),
+    pressBgColor: $r('sys.color.ohos_id_color_click_effect')
+  },
+  {
+    symbolGlyph: new SymbolGlyphModifier($r('sys.symbol.plus')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
+      .fontColor([$r('sys.color.ohos_id_color_bottom_tab_icon_off'),
+        $r('sys.color.ohos_id_color_bottom_tab_icon_auxcolor_off02')]),
+    symbolGlyph1: new SymbolGlyphModifier($r('sys.symbol.plus')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
+      .fontColor([$r('sys.color.ohos_id_color_activated'), $r('sys.color.ohos_id_color_primary_contrary')]),
+    label: '记账',
+    defaultBgColor: Color.Transparent,
+    hoverBgColor: $r('sys.color.ohos_id_color_hover'),
+    pressBgColor: $r('sys.color.ohos_id_color_click_effect')
+  },
+  {
+    symbolGlyph: new SymbolGlyphModifier($r('sys.symbol.list_bullet')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
+      .fontColor([$r('sys.color.ohos_id_color_bottom_tab_icon_off'),
+        $r('sys.color.ohos_id_color_bottom_tab_icon_auxcolor_off02')]),
+    symbolGlyph1: new SymbolGlyphModifier($r('sys.symbol.list_bullet')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
+      .fontColor([$r('sys.color.ohos_id_color_activated'), $r('sys.color.ohos_id_color_primary_contrary')]),
+    label: '统计',
+    defaultBgColor: Color.Transparent,
+    hoverBgColor: $r('sys.color.ohos_id_color_hover'),
+    pressBgColor: $r('sys.color.ohos_id_color_click_effect')
+  },
+  {
+    symbolGlyph: new SymbolGlyphModifier($r('sys.symbol.person_crop_circle_fill_1')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
+      .fontColor([$r('sys.color.ohos_id_color_bottom_tab_icon_off'),
+        $r('sys.color.ohos_id_color_bottom_tab_icon_auxcolor_off02')]),
+    symbolGlyph1: new SymbolGlyphModifier($r('sys.symbol.person_crop_circle_fill_1')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
+      .fontColor([$r('sys.color.ohos_id_color_activated'), $r('sys.color.ohos_id_color_primary_contrary')]),
+    label: '我的',
+    defaultBgColor: Color.Transparent,
+    hoverBgColor: $r('sys.color.ohos_id_color_hover'),
+    pressBgColor: $r('sys.color.ohos_id_color_click_effect')
+  }
+];

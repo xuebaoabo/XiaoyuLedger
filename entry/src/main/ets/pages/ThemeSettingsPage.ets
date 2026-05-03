@@ -203,7 +203,7 @@ struct ThemeSettingsPage {
             .fontColor(AppTheme.colors.titleText)
             .width('100%')
             .margin({ bottom: 4 });
-          this.settingRow('隐', '首页金额隐私', '隐藏首页汇总、预算和今日账单金额',
+          this.settingRow('隐', '首页金额隐私', '隐藏首页汇总和今日账单金额',
             this.hideHomeAmounts, () => this.toggleHideHomeAmounts());
         }
         .width('100%')
@@ -234,7 +234,7 @@ struct ThemeSettingsPage {
             .layoutWeight(1)
             .alignItems(HorizontalAlign.Start);
             Column() {
-              Text('预算剩余')
+              Text('本月结余')
                 .fontSize(12)
                 .fontColor(AppTheme.colors.secondaryText);
               Text(this.privacyAmount('2712.00'))

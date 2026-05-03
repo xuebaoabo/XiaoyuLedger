@@ -199,7 +199,7 @@ export struct ProfilePage {
           .margin({ top: 28, bottom: 16 });
       }
       .width('100%')
-      .padding({ left: 18, right: 18, top: 18, bottom: 22 })
+      .padding({ left: 18, right: 18, top: 18, bottom: 118 })
     }
     .width('100%')
     .height('100%')
