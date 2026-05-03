@@ -332,6 +332,7 @@ struct Index {
         TabContent() {
           HomePage({
             records: $records,
+            accounts: $accounts,
             hideAmounts: $hideHomeAmounts,
             onSwitchTab: (index: number) => this.switchTab(index)
           })

@@ -3,27 +3,15 @@ import { PageUi } from './PageUi';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { MockData } from '../mock/MockData';
 import { LedgerRecord, RecordType } from '../models/RecordModel';
+import { AccountModel } from '../models/AccountModel';
 import { AppTheme } from '../theme/AppTheme';
-
-// NetAssetPoint 描述单月净资产数据点。
-interface NetAssetPoint {
-  month: string;
-  label: string;
-  netAssets: number;
-  change: number;
-}
-
-// MonthIncomeExpense 描述单月收支数据。
-interface MonthIncomeExpense {
-  income: number;
-  expense: number;
-}
+import { NetAssetService, NetAssetOverview, NetAssetPoint } from '../services/NetAssetService';
 
 @Component
 export struct HomePage {
   @Link records: LedgerRecord[];
+  @Link accounts: AccountModel[];
   @Link hideAmounts: boolean;
-  @State isAssetTrendExpanded: boolean = false;
   private scroller: Scroller = new Scroller();
   onSwitchTab: (index: number) => void = (index: number) => {
   };
@@ -34,6 +22,10 @@ export struct HomePage {
 
   openAssets(): void {
     PageUi.pushUrl(this.getUIContext(), 'pages/AssetsPage');
+  }
+
+  openNetAssetDetail(): void {
+    PageUi.pushUrl(this.getUIContext(), 'pages/NetAssetTrendDetailPage');
   }
 
   getCurrentMonthRecords(): LedgerRecord[] {
@@ -56,157 +48,70 @@ export struct HomePage {
     return this.getCurrentMonthIncome() - this.getCurrentMonthExpense();
   }
 
+  // getTodayPreviewRecords 返回首页今日支出卡片展示的最近几条账单。
+  getTodayPreviewRecords(): LedgerRecord[] {
+    return MockData.getTodayRecords(this.records).slice(0, 5);
+  }
+
   formatPrivateAmount(amount: number): string {
     return this.hideAmounts ? '****' : MockData.formatAmount(amount);
   }
 
-  // === 净资产趋势数据 ===
+  // === 净资产概览数据 ===
 
-  getMonthlyNetAssetTrend(): NetAssetPoint[] {
-    let monthKeys: string[] = [];
-    let monthMap = new Map<string, MonthIncomeExpense>();
-    this.records.forEach((record: LedgerRecord) => {
-      if (record.isDeleted) {
-        return;
-      }
-      let monthKey = record.recordTime.substring(0, 7);
-      if (!monthMap.has(monthKey)) {
-        let initData: MonthIncomeExpense = { income: 0, expense: 0 };
-        monthMap.set(monthKey, initData);
-        monthKeys.push(monthKey);
-      }
-      let data = monthMap.get(monthKey)!;
-      if (record.type === RecordType.Income) {
-        data.income += record.amount;
-      } else if (record.type === RecordType.Expense) {
-        data.expense += record.amount;
-      }
-    });
-    monthKeys.sort((left: string, right: string) => left.localeCompare(right));
-    let points: NetAssetPoint[] = [];
-    let cumulative = 0;
-    monthKeys.forEach((monthKey: string) => {
-      let data = monthMap.get(monthKey)!;
-      let change = data.income - data.expense;
-      cumulative += change;
-      let parts = monthKey.split('-');
-      let label = Number(parts[1]).toString() + '月';
-      points.push({
-        month: monthKey,
-        label: label,
-        netAssets: cumulative,
-        change: change
-      });
-    });
-    return points;
+  getNetAssetOverview(): NetAssetOverview {
+    return NetAssetService.getNetAssetOverview(this.accounts, this.records);
   }
 
-  getTrendDisplayPoints(): NetAssetPoint[] {
-    let all = this.getMonthlyNetAssetTrend();
-    if (all.length <= 6) {
-      return all;
+  getOverviewCompareText(): string {
+    let overview = this.getNetAssetOverview();
+    if (overview.compareAmount > 0) {
+      return overview.compareText + ' ' + NetAssetService.formatAmount(Math.abs(overview.compareAmount)) + ' 元';
+    } else if (overview.compareAmount < 0) {
+      return overview.compareText + ' ' + NetAssetService.formatAmount(Math.abs(overview.compareAmount)) + ' 元';
     }
-    return all.slice(all.length - 6);
+    return overview.compareText;
   }
 
-  getLatestNetAssets(): number {
-    let all = this.getMonthlyNetAssetTrend();
-    if (all.length === 0) {
-      return 0;
-    }
-    return all[all.length - 1].netAssets;
-  }
-
-  getLatestLabel(): string {
-    let all = this.getMonthlyNetAssetTrend();
-    if (all.length === 0) {
-      return '当前净资产';
-    }
-    return all[all.length - 1].label + '末净资产';
-  }
-
-  getLastMonthChange(): number {
-    let all = this.getMonthlyNetAssetTrend();
-    if (all.length === 0) {
-      return 0;
-    }
-    return all[all.length - 1].change;
-  }
-
-  getNetAssetChangeColor(change: number): string {
-    if (change > 0) {
-      return AppTheme.colors.incomeGreen;
-    }
-    if (change < 0) {
-      return AppTheme.colors.warningRed;
-    }
-    return AppTheme.colors.secondaryText;
-  }
-
-  getMaxNetAssetValue(): number {
-    let points = this.getTrendDisplayPoints();
-    if (points.length === 0) {
-      return 1;
-    }
-    let maxValue = 0;
-    points.forEach((point: NetAssetPoint) => {
-      if (point.netAssets > maxValue) {
-        maxValue = point.netAssets;
-      }
-    });
-    return Math.max(1, maxValue);
-  }
-
-  getMinNetAssetValue(): number {
-    let points = this.getTrendDisplayPoints();
-    if (points.length === 0) {
-      return 0;
-    }
-    let minValue = points[0].netAssets;
-    points.forEach((point: NetAssetPoint) => {
-      if (point.netAssets < minValue) {
-        minValue = point.netAssets;
-      }
-    });
-    return minValue;
-  }
-
-  getPolylineWidth(): number {
-    let pts = this.getTrendDisplayPoints();
-    if (pts.length <= 1) {
-      return 100;
-    }
-    return (pts.length - 1) * 50;
-  }
-
-  // getLineChartPoints 返回 Polyline 所需的坐标点数组。
-  getLineChartPoints(): number[][] {
-    let points = this.getTrendDisplayPoints();
-    if (points.length === 0) {
+  // getMiniChartPoints 返回首页两月迷你折线图的坐标点。
+  getMiniChartPoints(): number[][] {
+    let points = this.getNetAssetOverview().recentTwoMonths;
+    if (points.length < 2) {
       return [];
     }
-    let maxValue = this.getMaxNetAssetValue();
-    let minValue = this.getMinNetAssetValue();
-    let range = maxValue - minValue;
+    let values = points.map((p: NetAssetPoint) => p.netAsset);
+    let maxVal = Math.max(...values, 1);
+    let minVal = Math.min(...values, 0);
+    let range = maxVal - minVal;
     if (range < 1) {
       range = 1;
     }
-    let chartHeight: number = 58;
-    let gap: number = 50;
+    let chartHeight = 70;
+    let gap = 250;
     let result: number[][] = [];
     points.forEach((point: NetAssetPoint, index: number) => {
       let x = index * gap;
-      let normalized = (point.netAssets - minValue) / range;
+      let normalized = (point.netAsset - minVal) / range;
       let y = chartHeight - normalized * 50;
-      if (y < 4) {
-        y = 4;
+      if (y < 8) {
+        y = 8;
       }
-      if (y > chartHeight - 4) {
-        y = chartHeight - 4;
+      if (y > chartHeight - 8) {
+        y = chartHeight - 8;
       }
       result.push([x, y]);
     });
     return result;
+  }
+
+  getAmountColor(amount: number): string {
+    if (amount > 0) {
+      return AppTheme.colors.incomeGreen;
+    }
+    if (amount < 0) {
+      return AppTheme.colors.warningRed;
+    }
+    return AppTheme.colors.normalText;
   }
 
   // === Builders ===
@@ -245,34 +150,6 @@ export struct HomePage {
   }
 
   @Builder
-  trendDetailRow(point: NetAssetPoint) {
-    Row() {
-      Text(point.label)
-        .fontSize(13)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(AppTheme.colors.titleText);
-      Column() {
-        Text(this.formatPrivateAmount(point.netAssets))
-          .fontSize(14)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(point.netAssets >= 0 ? AppTheme.colors.titleText : AppTheme.colors.warningRed);
-      }
-      .layoutWeight(1)
-      .alignItems(HorizontalAlign.End);
-
-      Text(point.change >= 0 ? '+' + this.formatPrivateAmount(point.change) :
-        this.formatPrivateAmount(point.change))
-        .fontSize(13)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.getNetAssetChangeColor(point.change))
-        .margin({ left: 10 });
-    }
-    .width('100%')
-    .padding({ top: 8, bottom: 8 })
-    .alignItems(VerticalAlign.Center);
-  }
-
-  @Builder
   emptyToday() {
     Column() {
       Text('今')
@@ -293,39 +170,6 @@ export struct HomePage {
     .height(130)
     .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Center)
-  }
-
-  @Builder
-  chartDot(point: NetAssetPoint, index: number) {
-    Circle({ width: 7, height: 7 })
-      .fill(point.change >= 0 ? AppTheme.colors.incomeGreen : AppTheme.colors.warningRed)
-      .position({
-        x: index * 50 - 3.5,
-        y: this.computeDotY(point.netAssets) - 3.5
-      });
-  }
-
-  // computeDotY 根据净资产值计算在58px高度折线图中的Y坐标。
-  computeDotY(netAssets: number): number {
-    let maxValue = this.getMaxNetAssetValue();
-    let minValue = this.getMinNetAssetValue();
-    let range = maxValue - minValue;
-    if (range < 1) {
-      range = 1;
-    }
-    let normalized = (netAssets - minValue) / range;
-    let y = 58 - normalized * 50;
-    if (y < 4) {
-      return 4;
-    }
-    if (y > 54) {
-      return 54;
-    }
-    return y;
-  }
-
-  toggleTrend(): void {
-    this.isAssetTrendExpanded = !this.isAssetTrendExpanded;
   }
 
   build() {
@@ -351,250 +195,257 @@ export struct HomePage {
       .alignItems(VerticalAlign.Center)
       .margin({ bottom: 18 });
 
-      Stack() {
-        Row() {
-          Column() {
-            Text('本月支出(元)')
-              .fontSize(14)
-              .fontColor(AppTheme.colors.whiteText)
-              .opacity(0.9);
-            Text(this.formatPrivateAmount(this.getCurrentMonthExpense()))
-              .fontSize(34)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(AppTheme.colors.whiteText)
-              .margin({ top: 8, bottom: 18 });
-            Row() {
-              Column() {
-                Text('本月收入')
-                  .fontSize(12)
-                  .fontColor(AppTheme.colors.whiteText)
-                  .opacity(0.8);
-                Text(this.formatPrivateAmount(this.getCurrentMonthIncome()))
-                  .fontSize(15)
-                  .fontWeight(FontWeight.Bold)
-                  .fontColor(AppTheme.colors.whiteText)
-                  .margin({ top: 4 });
-              }
-              .layoutWeight(1)
-              .alignItems(HorizontalAlign.Start);
-
-              Column() {
-                Text('本月结余')
-                  .fontSize(12)
-                  .fontColor(AppTheme.colors.whiteText)
-                  .opacity(0.8);
-                Text(this.formatPrivateAmount(this.getCurrentMonthBalance()))
-                  .fontSize(15)
-                  .fontWeight(FontWeight.Bold)
-                  .fontColor(AppTheme.colors.whiteText)
-                  .margin({ top: 4 });
-              }
-              .layoutWeight(1)
-              .alignItems(HorizontalAlign.Start);
-            }
-            .width('100%');
-          }
-          .layoutWeight(1)
-          .alignItems(HorizontalAlign.Start);
-
-          Column() {
-            Text('账')
-              .fontSize(30)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(AppTheme.colors.primaryOrange)
-              .textAlign(TextAlign.Center)
-              .width(68)
-              .height(68)
-              .borderRadius(34)
-              .backgroundColor('#33FFFFFF');
-            Text('记一笔')
-              .fontSize(13)
-              .fontWeight(FontWeight.Medium)
-              .fontColor(AppTheme.colors.whiteText)
-              .opacity(0.9)
-              .margin({ top: 8 });
-          }
-          .width(90)
-          .alignItems(HorizontalAlign.Center)
-          .onClick(() => this.onSwitchTab(2));
-        }
-        .width('100%')
-        .padding(20);
-      }
-      .width('100%')
-      .borderRadius(AppTheme.radius.heroCard)
-      .linearGradient({
-        angle: 135,
-        colors: [[AppTheme.colors.primaryOrange, 0.0], [AppTheme.colors.primaryOrangeLight, 1.0]]
-      })
-      .shadow({
-        radius: 14,
-        color: '#33FF7A1A',
-        offsetX: 0,
-        offsetY: 6
-      })
-      .margin({ bottom: 16 });
-
       Scroll(this.scroller) {
         Column() {
-
-          // 净资产趋势折线图卡片
-          Column() {
+          Stack() {
             Row() {
-              Row() {
-                Text('净资产趋势')
-                  .fontSize(15)
+              Column() {
+                Text('本月支出(元)')
+                  .fontSize(14)
+                  .fontColor(AppTheme.colors.whiteText)
+                  .opacity(0.9);
+                Text(this.formatPrivateAmount(this.getCurrentMonthExpense()))
+                  .fontSize(34)
                   .fontWeight(FontWeight.Bold)
-                  .fontColor(AppTheme.colors.titleText);
-                Text(this.isAssetTrendExpanded ? '▴' : '▾')
-                  .fontSize(16)
-                  .fontColor(AppTheme.colors.secondaryText)
-                  .margin({ left: 6 });
-              }
-              .onClick(() => this.toggleTrend());
+                  .fontColor(AppTheme.colors.whiteText)
+                  .margin({ top: 8, bottom: 18 });
+                Row() {
+                  Column() {
+                    Text('本月收入')
+                      .fontSize(12)
+                      .fontColor(AppTheme.colors.whiteText)
+                      .opacity(0.8);
+                    Text(this.formatPrivateAmount(this.getCurrentMonthIncome()))
+                      .fontSize(15)
+                      .fontWeight(FontWeight.Bold)
+                      .fontColor(AppTheme.colors.whiteText)
+                      .margin({ top: 4 });
+                  }
+                  .layoutWeight(1)
+                  .alignItems(HorizontalAlign.Start);
 
-              Row() {
-                Text('净资产')
-                  .fontSize(11)
-                  .fontColor(AppTheme.colors.primaryOrange);
+                  Column() {
+                    Text('本月结余')
+                      .fontSize(12)
+                      .fontColor(AppTheme.colors.whiteText)
+                      .opacity(0.8);
+                    Text(this.formatPrivateAmount(this.getCurrentMonthBalance()))
+                      .fontSize(15)
+                      .fontWeight(FontWeight.Bold)
+                      .fontColor(AppTheme.colors.whiteText)
+                      .margin({ top: 4 });
+                  }
+                  .layoutWeight(1)
+                  .alignItems(HorizontalAlign.Start);
+                }
+                .width('100%');
               }
-              .padding({
-                left: 8,
-                right: 10,
-                top: 4,
-                bottom: 4
-              })
-              .backgroundColor(AppTheme.colors.lightOrangeBackground)
-              .borderRadius(10)
-              .onClick(() => this.openAssets());
+              .layoutWeight(1)
+              .alignItems(HorizontalAlign.Start);
+
+              Column() {
+                Text('账')
+                  .fontSize(30)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(AppTheme.colors.primaryOrange)
+                  .textAlign(TextAlign.Center)
+                  .width(68)
+                  .height(68)
+                  .borderRadius(34)
+                  .backgroundColor('#33FFFFFF');
+                Text('记一笔')
+                  .fontSize(13)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(AppTheme.colors.whiteText)
+                  .opacity(0.9)
+                  .margin({ top: 8 });
+              }
+              .width(90)
+              .alignItems(HorizontalAlign.Center)
+              .onClick(() => this.onSwitchTab(2));
             }
             .width('100%')
-            .justifyContent(FlexAlign.SpaceBetween)
+            .padding(20);
+          }
+          .width('100%')
+          .borderRadius(AppTheme.radius.heroCard)
+          .linearGradient({
+            angle: 135,
+            colors: [[AppTheme.colors.primaryOrange, 0.0], [AppTheme.colors.primaryOrangeLight, 1.0]]
+          })
+          .shadow({
+            radius: 14,
+            color: '#33FF7A1A',
+            offsetX: 0,
+            offsetY: 6
+          })
+          .margin({ bottom: 14 });
+
+          // 净资产概览卡片
+          Column() {
+            Row() {
+              Text('净资产概览')
+                .fontSize(15)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(AppTheme.colors.titleText);
+              Text('⌃')
+                .fontSize(13)
+                .fontColor(AppTheme.colors.secondaryText)
+                .margin({ left: 5 });
+            }
+            .width('100%')
+            .justifyContent(FlexAlign.Start)
             .alignItems(VerticalAlign.Center);
 
-            // 折线迷你图
-            if (this.getTrendDisplayPoints().length > 0) {
+            // 左侧当前净资产 + 右侧本月变动
+            Row() {
+              Column() {
+                Text('当前净资产(元)')
+                  .fontSize(12)
+                  .fontColor(AppTheme.colors.secondaryText);
+                Text(this.formatPrivateAmount(this.getNetAssetOverview().currentNetAsset))
+                  .fontSize(22)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.getAmountColor(this.getNetAssetOverview().currentNetAsset))
+                  .margin({ top: 7 });
+              }
+              .layoutWeight(1)
+              .alignItems(HorizontalAlign.Start);
+
+              Column() {
+                Text('本月变动')
+                  .fontSize(12)
+                  .fontColor(AppTheme.colors.secondaryText);
+                Row() {
+                  Text((this.getNetAssetOverview().monthChange >= 0 ? '+' : '') +
+                    this.formatPrivateAmount(this.getNetAssetOverview().monthChange))
+                    .fontSize(22)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor(this.getAmountColor(this.getNetAssetOverview().monthChange));
+                  Text('ⓘ')
+                    .fontSize(14)
+                    .fontColor(AppTheme.colors.secondaryText)
+                    .margin({ left: 8 });
+                }
+                .alignItems(VerticalAlign.Center)
+                .margin({ top: 7 });
+              }
+              .width(120)
+              .alignItems(HorizontalAlign.Start);
+            }
+            .width('100%')
+            .margin({ top: 20 });
+
+            // 迷你折线图（最近两个月）
+            if (this.getNetAssetOverview().recentTwoMonths.length >= 2) {
               Stack() {
+                Row() {
+                  Blank()
+                    .width(1)
+                    .height(54)
+                    .backgroundColor('#F0F0F0');
+                }
+                .width(1)
+                .height(54)
+                .position({ x: 0, y: 12 });
+
+                Row() {
+                  Blank()
+                    .width(250)
+                    .height(1)
+                    .backgroundColor('#F0F0F0');
+                }
+                .width(250)
+                .height(1)
+                .position({ x: 0, y: 62 });
+
                 Polyline()
-                  .width(this.getPolylineWidth())
-                  .height(60)
-                  .points(this.getLineChartPoints())
+                  .width(260)
+                  .height(76)
+                  .points(this.getMiniChartPoints())
                   .fillOpacity(0)
-                  .stroke(AppTheme.colors.primaryOrange)
+                  .stroke('#4DA3FF')
                   .strokeWidth(2.5)
                   .strokeLineCap(LineCapStyle.Round)
                   .strokeLineJoin(LineJoinStyle.Round)
                   .antiAlias(true);
-                ForEach(this.getTrendDisplayPoints(), (point: NetAssetPoint, index: number) => {
-                  this.chartDot(point, index);
-                }, (point: NetAssetPoint) => point.month);
+                Circle({ width: 7, height: 7 })
+                  .fill('#FF4D4F')
+                  .position({
+                    x: this.getMiniChartPoints()[0][0] - 3.5,
+                    y: this.getMiniChartPoints().length > 0 ? this.getMiniChartPoints()[0][1] - 3.5 : 0
+                  });
+                Circle({ width: 7, height: 7 })
+                  .fill('#FF4D4F')
+                  .position({
+                    x: this.getMiniChartPoints()[1][0] - 3.5,
+                    y: this.getMiniChartPoints().length > 1 ? this.getMiniChartPoints()[1][1] - 3.5 : 0
+                  });
               }
-              .width('100%')
-              .height(62)
+              .width(260)
+              .height(76)
               .alignContent(Alignment.TopStart)
-              .margin({ top: 6, bottom: 2 });
+              .margin({ top: 14, bottom: 2 });
 
               Row() {
-                ForEach(this.getTrendDisplayPoints(), (point: NetAssetPoint) => {
+                ForEach(this.getNetAssetOverview().recentTwoMonths, (point: NetAssetPoint, index: number) => {
                   Text(point.label)
-                    .fontSize(9)
+                    .fontSize(10)
                     .fontColor(AppTheme.colors.secondaryText)
-                    .width(50)
-                    .textAlign(TextAlign.Center);
+                    .width(80)
+                    .textAlign(index === 0 ? TextAlign.Start : TextAlign.End);
                 }, (point: NetAssetPoint) => point.month);
               }
-              .width('100%')
-              .justifyContent(FlexAlign.Start);
-            }
-
-            if (this.getTrendDisplayPoints().length === 0) {
+              .width(260)
+              .justifyContent(FlexAlign.SpaceBetween);
+            } else {
               Column() {
-                Text('暂无数据')
+                Text('暂无趋势数据')
                   .fontSize(13)
                   .fontColor(AppTheme.colors.secondaryText);
-                Text('开始记账后自动生成趋势')
-                  .fontSize(11)
-                  .fontColor(AppTheme.colors.weakText)
-                  .margin({ top: 4 });
               }
               .width('100%')
-              .height(80)
+              .height(64)
               .justifyContent(FlexAlign.Center)
-              .alignItems(HorizontalAlign.Center);
+              .alignItems(HorizontalAlign.Center)
+              .margin({ top: 10 });
             }
 
-            // 当前净资产摘要
+            // 底部变化文案
             Row() {
-              Column() {
-                Text(this.getLatestLabel())
-                  .fontSize(11)
+              Row() {
+                Text(this.getNetAssetOverview().compareText)
+                  .fontSize(12)
                   .fontColor(AppTheme.colors.secondaryText);
-                Text(this.formatPrivateAmount(this.getLatestNetAssets()))
-                  .fontSize(17)
-                  .fontWeight(FontWeight.Bold)
-                  .fontColor(this.getLatestNetAssets() >= 0 ? AppTheme.colors.titleText :
-                    AppTheme.colors.warningRed)
-                  .margin({ top: 4 });
-              }
-              .layoutWeight(1)
-              .alignItems(HorizontalAlign.Start);
-
-              Column() {
-                Text('较上月')
-                  .fontSize(11)
-                  .fontColor(AppTheme.colors.secondaryText);
-                Text((this.getLastMonthChange() >= 0 ? '+' : '') +
-                  this.formatPrivateAmount(this.getLastMonthChange()))
-                  .fontSize(17)
-                  .fontWeight(FontWeight.Bold)
-                  .fontColor(this.getNetAssetChangeColor(this.getLastMonthChange()))
-                  .margin({ top: 4 });
-              }
-              .layoutWeight(1)
-              .alignItems(HorizontalAlign.End);
-            }
-            .width('100%')
-            .margin({ top: 12 });
-
-            // 展开详情（带表头）
-            if (this.isAssetTrendExpanded && this.getMonthlyNetAssetTrend().length > 0) {
-              Divider().height(1).color(AppTheme.colors.divider).margin({ top: 10 });
-              Column() {
-                Row() {
-                  Text('月份')
-                    .fontSize(11)
-                    .fontWeight(FontWeight.Bold)
+                if (this.getNetAssetOverview().compareAmount !== 0) {
+                  Text(' ' + this.formatPrivateAmount(Math.abs(this.getNetAssetOverview().compareAmount)) + ' ')
+                    .fontSize(12)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(this.getAmountColor(this.getNetAssetOverview().compareAmount));
+                  Text('元')
+                    .fontSize(12)
                     .fontColor(AppTheme.colors.secondaryText);
-                  Column() {
-                    Text('净资产')
-                      .fontSize(11)
-                      .fontWeight(FontWeight.Bold)
-                      .fontColor(AppTheme.colors.secondaryText);
-                  }
-                  .layoutWeight(1)
-                  .alignItems(HorizontalAlign.End);
-
-                  Text('环比')
-                    .fontSize(11)
-                    .fontWeight(FontWeight.Bold)
-                    .fontColor(AppTheme.colors.secondaryText)
-                    .margin({ left: 10 });
                 }
-                .width('100%')
-                .padding({ top: 6, bottom: 6 });
-
-                Divider().height(1).color(AppTheme.colors.divider);
-
-                ForEach(this.getMonthlyNetAssetTrend(), (point: NetAssetPoint) => {
-                  this.trendDetailRow(point);
-                }, (point: NetAssetPoint) => point.month);
               }
+              .layoutWeight(1)
+              .alignItems(VerticalAlign.Center);
+
+              Row() {
+                Text('资产明细')
+                  .fontSize(12)
+                  .fontColor(AppTheme.colors.normalText);
+              }
+              .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+              .backgroundColor('#F7F7F7')
+              .borderRadius(14)
+              .onClick(() => this.openAssets());
+            }
               .width('100%')
-              .margin({ top: 4 });
-            }
+              .alignItems(VerticalAlign.Center)
+              .margin({ top: 14 });
           }
           .width('100%')
-          .padding(12)
+          .padding(16)
           .backgroundColor(AppTheme.colors.cardBackground)
           .borderRadius(AppTheme.radius.card)
           .shadow({
@@ -603,92 +454,65 @@ export struct HomePage {
             offsetX: 0,
             offsetY: 4
           })
-          .margin({ bottom: 14 });
-
-          // 快捷入口
-          Row() {
-            Row() {
-              Text('历')
-                .fontSize(16)
-                .fontWeight(FontWeight.Bold)
-                .fontColor(AppTheme.colors.titleText)
-                .textAlign(TextAlign.Center)
-                .width(36)
-                .height(36)
-                .borderRadius(10)
-                .backgroundColor(AppTheme.colors.softPurple);
-              Text('日历')
-                .fontSize(14)
-                .fontColor(AppTheme.colors.normalText)
-                .margin({ left: 10 });
-            }
-            .layoutWeight(1)
-            .alignItems(VerticalAlign.Center)
-            .onClick(() => this.openCalendar());
-
-            Divider().vertical(true).height(28).color(AppTheme.colors.divider).margin({ left: 12, right: 12 });
-
-            Row() {
-              Text('产')
-                .fontSize(16)
-                .fontWeight(FontWeight.Bold)
-                .fontColor(AppTheme.colors.titleText)
-                .textAlign(TextAlign.Center)
-                .width(36)
-                .height(36)
-                .borderRadius(10)
-                .backgroundColor(AppTheme.colors.skyBlue);
-              Text('资产')
-                .fontSize(14)
-                .fontColor(AppTheme.colors.normalText)
-                .margin({ left: 10 });
-            }
-            .layoutWeight(1)
-            .alignItems(VerticalAlign.Center)
-            .onClick(() => this.openAssets());
-          }
-          .width('100%')
-          .padding(12)
-          .backgroundColor(AppTheme.colors.cardBackground)
-          .borderRadius(AppTheme.radius.card)
-          .shadow({
-            radius: 10,
-            color: AppTheme.colors.cardShadow,
-            offsetX: 0,
-            offsetY: 4
-          })
-          .margin({ bottom: 14 });
+          .onClick(() => this.openNetAssetDetail())
+          .margin({ top: 0, bottom: 14 });
 
           // 今日支出
           Column() {
-            Text('今日支出')
-              .fontSize(16)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(AppTheme.colors.titleText)
-              .width('100%')
-              .margin({ bottom: 12 });
-            if (MockData.getTodayRecords(this.records).length === 0) {
-              this.emptyToday();
+            Row() {
+              Text('今日支出')
+                .fontSize(15)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(AppTheme.colors.titleText);
+              Text('日历 >')
+                .fontSize(12)
+                .fontColor(AppTheme.colors.secondaryText)
+                .onClick(() => this.openCalendar());
             }
+            .width('100%')
+            .justifyContent(FlexAlign.SpaceBetween)
+            .alignItems(VerticalAlign.Center)
+            .margin({ bottom: 8 });
+
             if (MockData.getTodayRecords(this.records).length > 0) {
-              ForEach(MockData.getTodayRecords(this.records), (record: LedgerRecord) => {
+              ForEach(this.getTodayPreviewRecords(), (record: LedgerRecord) => {
                 this.recordRow(record);
               }, (record: LedgerRecord) => record.id);
+
+              Row() {
+                Text('查看全部 >')
+                  .fontSize(12)
+                  .fontColor(AppTheme.colors.secondaryText)
+                  .onClick(() => this.onSwitchTab(1));
+              }
+              .width('100%')
+              .justifyContent(FlexAlign.Center)
+              .margin({ top: 4 });
+            } else {
+              this.emptyToday();
             }
           }
+          .width('100%')
+          .padding(12)
+          .backgroundColor(AppTheme.colors.cardBackground)
+          .borderRadius(AppTheme.radius.card)
+          .shadow({
+            radius: 10,
+            color: AppTheme.colors.cardShadow,
+            offsetX: 0,
+            offsetY: 4
+          });
         }
-        .width('100%')
-        .padding({
-          left: 16,
-          right: 16,
-          top: 8,
-          bottom: 118
-        });
+        .width('100%');
       }
+      .width('100%')
       .layoutWeight(1)
-      .backgroundColor(AppTheme.colors.appBackground)
+      .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.Spring);
     }
     .width('100%')
     .height('100%')
+    .padding({ left: 16, right: 16, top: 8 })
+    .backgroundColor(AppTheme.colors.appBackground);
   }
 }

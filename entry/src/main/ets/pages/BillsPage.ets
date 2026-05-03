@@ -232,6 +232,15 @@ export struct BillsPage {
     return visibleRecords;
   }
 
+  // getBillGroupKey 生成分组刷新key，同一天新增或删除账单时也能刷新列表。
+  getBillGroupKey(group: BillGroup): string {
+    let recordKey = '';
+    group.records.forEach((record: LedgerRecord) => {
+      recordKey += '_' + record.id;
+    });
+    return group.dateTitle + '_' + group.records.length.toString() + recordKey;
+  }
+
   // getFilterSummary 返回当前筛选条件摘要。
   getFilterSummary(): string {
     let count = this.getActiveFilterCount();
@@ -1605,7 +1614,7 @@ export struct BillsPage {
           } else {
             ForEach(MockData.getBillGroups(this.getVisibleRecords()), (group: BillGroup) => {
               this.billGroup(group);
-            }, (group: BillGroup) => group.dateTitle)
+            }, (group: BillGroup) => this.getBillGroupKey(group))
           }
         }
         .width('100%')
