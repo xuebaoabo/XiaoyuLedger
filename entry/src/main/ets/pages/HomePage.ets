@@ -508,13 +508,13 @@ export struct HomePage {
             offsetY: 4
           });
         }
-        .width('100%');
+        .width('100%')
+        .constraintSize({ minHeight: '100%' })
+        .padding({ left: 18, right: 18, top: 18, bottom: 118 });
       }
       .width('100%')
       .height('100%')
-      .padding({ left: 16, right: 16, top: 8 })
-      .scrollBar(BarState.Off)
-      .edgeEffect(EdgeEffect.Spring);
+      .edgeEffect(EdgeEffect.None);
     }
     .width('100%')
     .height('100%')

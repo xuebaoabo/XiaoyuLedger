@@ -16,7 +16,6 @@ import { HomePage } from './HomePage';
 import { ProfilePage } from './ProfilePage';
 import { StatisticsPage } from './StatisticsPage';
 import { HdsNavigation, HdsTabs, HdsTabsController, hdsMaterial } from '@kit.UIDesignKit';
-import { SymbolGlyphModifier } from '@kit.ArkUI';
 
 // Index 是应用主入口，承载五个底部导航页面。
 @Entry
@@ -126,6 +125,16 @@ struct Index {
   switchTab(index: number): void {
     this.selectedIndex = index;
     this.controller.changeIndex(index);
+  }
+
+  // createBottomTabBarStyle 使用媒体资源图标，并保留底部导航的沉浸光感样式。
+  createBottomTabBarStyle(item: MenuItem): BottomTabBarStyle {
+    return new BottomTabBarStyle(item.icon, item.label)
+      .labelStyle({
+        selectedColor: AppTheme.colors.primaryOrange,
+        unselectedColor: AppTheme.colors.secondaryText,
+        maxLines: 1
+      });
   }
 
   // onBackPress 统一处理底部页内部返回，只有最外层首页才交给系统退出。
@@ -337,9 +346,7 @@ struct Index {
             onSwitchTab: (index: number) => this.switchTab(index)
           })
         }
-        .tabBar(new BottomTabBarStyle({
-          normal: MENU_CONFIG[0].symbolGlyph, selected: MENU_CONFIG[0].symbolGlyph1
-        }, MENU_CONFIG[0].label))
+        .tabBar(this.createBottomTabBarStyle(MENU_CONFIG[0]))
 
         TabContent() {
           Stack({ alignContent: Alignment.TopStart }) {
@@ -356,9 +363,7 @@ struct Index {
           .width('100%')
           .height('100%')
         }
-        .tabBar(new BottomTabBarStyle({
-          normal: MENU_CONFIG[1].symbolGlyph, selected: MENU_CONFIG[1].symbolGlyph1
-        }, MENU_CONFIG[1].label))
+        .tabBar(this.createBottomTabBarStyle(MENU_CONFIG[1]))
 
         TabContent() {
           AddRecordPage({
@@ -368,23 +373,17 @@ struct Index {
             onRecordSaved: (record: LedgerRecord) => this.saveRecord(record)
           })
         }
-        .tabBar(new BottomTabBarStyle({
-          normal: MENU_CONFIG[2].symbolGlyph, selected: MENU_CONFIG[2].symbolGlyph1
-        }, MENU_CONFIG[2].label))
+        .tabBar(this.createBottomTabBarStyle(MENU_CONFIG[2]))
 
         TabContent() {
           StatisticsPage({ records: $records, accounts: $accounts, categories: $categories })
         }
-        .tabBar(new BottomTabBarStyle({
-          normal: MENU_CONFIG[3].symbolGlyph, selected: MENU_CONFIG[3].symbolGlyph1
-        }, MENU_CONFIG[3].label))
+        .tabBar(this.createBottomTabBarStyle(MENU_CONFIG[3]))
 
         TabContent() {
           ProfilePage()
         }
-        .tabBar(new BottomTabBarStyle({
-          normal: MENU_CONFIG[4].symbolGlyph, selected: MENU_CONFIG[4].symbolGlyph1
-        }, MENU_CONFIG[4].label))
+        .tabBar(this.createBottomTabBarStyle(MENU_CONFIG[4]))
       }
       .barOverlap(true)
       .vertical(false)
@@ -413,63 +412,29 @@ struct Index {
 }
 
 interface MenuItem {
-  symbolGlyph: SymbolGlyphModifier,
-  symbolGlyph1: SymbolGlyphModifier,
-  label: string,
-  defaultBgColor: ResourceColor,
-  hoverBgColor: ResourceColor,
-  pressBgColor: ResourceColor,
+  icon: Resource;
+  label: string;
 };
 
 const MENU_CONFIG: MenuItem[] = [
   {
-    symbolGlyph: new SymbolGlyphModifier($r('sys.symbol.house_fill')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
-      .fontColor([AppTheme.colors.secondaryText, AppTheme.colors.lightOrangeBackground]),
-    symbolGlyph1: new SymbolGlyphModifier($r('sys.symbol.house_fill')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
-      .fontColor([AppTheme.colors.primaryOrange, AppTheme.colors.whiteText]),
-    label: '首页',
-    defaultBgColor: Color.Transparent,
-    hoverBgColor: AppTheme.colors.lightOrangeBackground,
-    pressBgColor: '#33FF8FB1'
+    icon: $r('app.media.nav_home'),
+    label: '首页'
   },
   {
-    symbolGlyph: new SymbolGlyphModifier($r('sys.symbol.list_square_bill')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
-      .fontColor([AppTheme.colors.secondaryText, AppTheme.colors.lightOrangeBackground]),
-    symbolGlyph1: new SymbolGlyphModifier($r('sys.symbol.list_square_bill')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
-      .fontColor([AppTheme.colors.primaryOrange, AppTheme.colors.whiteText]),
-    label: '账单',
-    defaultBgColor: Color.Transparent,
-    hoverBgColor: AppTheme.colors.lightOrangeBackground,
-    pressBgColor: '#33FF8FB1'
+    icon: $r('app.media.nav_bill'),
+    label: '账单'
   },
   {
-    symbolGlyph: new SymbolGlyphModifier($r('sys.symbol.plus')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
-      .fontColor([AppTheme.colors.secondaryText, AppTheme.colors.lightOrangeBackground]),
-    symbolGlyph1: new SymbolGlyphModifier($r('sys.symbol.plus')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
-      .fontColor([AppTheme.colors.primaryOrange, AppTheme.colors.whiteText]),
-    label: '记账',
-    defaultBgColor: Color.Transparent,
-    hoverBgColor: AppTheme.colors.lightOrangeBackground,
-    pressBgColor: '#33FF8FB1'
+    icon: $r('app.media.nav_record'),
+    label: '记账'
   },
   {
-    symbolGlyph: new SymbolGlyphModifier($r('sys.symbol.list_bullet')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
-      .fontColor([AppTheme.colors.secondaryText, AppTheme.colors.lightOrangeBackground]),
-    symbolGlyph1: new SymbolGlyphModifier($r('sys.symbol.list_bullet')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
-      .fontColor([AppTheme.colors.primaryOrange, AppTheme.colors.whiteText]),
-    label: '统计',
-    defaultBgColor: Color.Transparent,
-    hoverBgColor: AppTheme.colors.lightOrangeBackground,
-    pressBgColor: '#33FF8FB1'
+    icon: $r('app.media.nav_stats'),
+    label: '统计'
   },
   {
-    symbolGlyph: new SymbolGlyphModifier($r('sys.symbol.person_crop_circle_fill_1')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
-      .fontColor([AppTheme.colors.secondaryText, AppTheme.colors.lightOrangeBackground]),
-    symbolGlyph1: new SymbolGlyphModifier($r('sys.symbol.person_crop_circle_fill_1')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
-      .fontColor([AppTheme.colors.primaryOrange, AppTheme.colors.whiteText]),
-    label: '我的',
-    defaultBgColor: Color.Transparent,
-    hoverBgColor: AppTheme.colors.lightOrangeBackground,
-    pressBgColor: '#33FF8FB1'
+    icon: $r('app.media.nav_mine'),
+    label: '我的'
   }
 ];
