@@ -1,3 +1,4 @@
+import picker from '@ohos.file.picker';
 import { PageUi } from './PageUi';
 import { MockData } from '../mock/MockData';
 import { ThemeConfig } from '../models/ThemeConfig';
@@ -6,7 +7,11 @@ import { ThemeSettingsService } from '../services/ThemeSettingsService';
 import { AppTheme } from '../theme/AppTheme';
 import { ThemeManager } from '../theme/ThemeManager';
 
-// ThemeSettingsPage 提供主题切换、自定义主题入口和显示偏好设置。
+interface ThemeRouteParams {
+  themeId: string;
+}
+
+// ThemeSettingsPage 提供主题切换、多套主题管理、主题包导入导出和显示偏好设置。
 @Entry
 @Component
 struct ThemeSettingsPage {
@@ -15,6 +20,10 @@ struct ThemeSettingsPage {
   @State selectedThemeId: string = AppTheme.cutePinkThemeId;
   @State currentThemeName: string = AppTheme.cutePinkTheme.themeName;
   @State hasCustomTheme: boolean = false;
+  @State customTheme: ThemeConfig | null = null;
+  @State importedThemes: ThemeConfig[] = [];
+  @State renameThemeId: string = '';
+  @State renameThemeName: string = '';
   builtInThemes: ThemeConfig[] = ThemeManager.getBuiltInThemes();
   themeColorOptions: string[] = AppTheme.getPrimaryColorOptions();
 
@@ -23,7 +32,7 @@ struct ThemeSettingsPage {
     this.loadPageState();
   }
 
-  // onPageShow 从自定义主题编辑页返回时刷新主题状态。
+  // onPageShow 从主题编辑页返回时刷新主题状态。
   onPageShow(): void {
     this.loadPageState();
   }
@@ -39,19 +48,19 @@ struct ThemeSettingsPage {
       })
       .then((settings: ThemeSettings) => {
         let currentTheme = ThemeManager.getCurrentTheme();
-        if (currentTheme.themeId === AppTheme.cutePinkThemeId) {
-          AppTheme.applyPrimaryColor(settings.primaryColor);
-          this.selectedPrimaryColor = settings.primaryColor;
-        } else {
-          this.selectedPrimaryColor = currentTheme.primaryColor;
-        }
         this.selectedThemeId = currentTheme.themeId;
         this.currentThemeName = currentTheme.themeName;
+        this.selectedPrimaryColor = currentTheme.primaryColor;
         this.hideHomeAmounts = settings.hideHomeAmounts;
         return ThemeManager.getCustomTheme(context);
       })
-      .then((customTheme: ThemeConfig | null) => {
-        this.hasCustomTheme = customTheme !== null;
+      .then((theme: ThemeConfig | null) => {
+        this.customTheme = theme;
+        this.hasCustomTheme = theme !== null;
+        return ThemeManager.getImportedThemes(context);
+      })
+      .then((themes: ThemeConfig[]) => {
+        this.importedThemes = themes;
       })
       .catch(() => {
         PageUi.showToast(this.getUIContext(), '主题设置加载失败');
@@ -83,7 +92,7 @@ struct ThemeSettingsPage {
     return this.hideHomeAmounts ? '****' : amount;
   }
 
-  // savePrimaryColor 保存内置主题主色，保留第一阶段已有设置能力。
+  // savePrimaryColor 保存内置主题主色，保留已有设置能力。
   savePrimaryColor(color: string): void {
     let nextColor = AppTheme.normalizePrimaryColor(color);
     if (nextColor === this.selectedPrimaryColor) {
@@ -114,22 +123,8 @@ struct ThemeSettingsPage {
       });
   }
 
-  // getThemeTitle 返回当前主题色名称。
-  getThemeTitle(): string {
-    if (this.selectedPrimaryColor === AppTheme.yellowPrimaryColor) {
-      return '暖黄主题';
-    }
-    if (this.selectedPrimaryColor === AppTheme.greenPrimaryColor) {
-      return '薄荷主题';
-    }
-    if (this.selectedPrimaryColor === AppTheme.bluePrimaryColor) {
-      return '晴蓝主题';
-    }
-    return '粉色小熊';
-  }
-
-  // selectBuiltInTheme 切换到内置主题，只更新主题持久化和视觉 token。
-  selectBuiltInTheme(theme: ThemeConfig): void {
+  // useTheme 切换到指定主题，只更新主题持久化和显示设置。
+  useTheme(theme: ThemeConfig): void {
     let context = PageUi.getAbilityContext(this.getUIContext());
     ThemeManager.applyTheme(context, theme.themeId)
       .then((currentTheme: ThemeConfig) => {
@@ -146,7 +141,8 @@ struct ThemeSettingsPage {
       })
       .then(() => {
         this.notifyThemeChanged();
-        PageUi.showToast(this.getUIContext(), '已使用粉色小熊主题');
+        this.loadPageState();
+        PageUi.showToast(this.getUIContext(), '已使用该主题');
       })
       .catch(() => {
         PageUi.showToast(this.getUIContext(), '主题切换失败');
@@ -155,54 +151,176 @@ struct ThemeSettingsPage {
 
   // useCustomTheme 使用已保存的 custom_theme，不存在时提示先编辑创建。
   useCustomTheme(): void {
-    let context = PageUi.getAbilityContext(this.getUIContext());
-    ThemeManager.getCustomTheme(context)
-      .then((customTheme: ThemeConfig | null) => {
-        if (customTheme === null) {
-          PageUi.showToast(this.getUIContext(), '请先创建或编辑自定义主题');
-          return;
-        }
-        ThemeManager.applyTheme(context, AppTheme.customThemeId)
-          .then((currentTheme: ThemeConfig) => {
-            this.selectedThemeId = currentTheme.themeId;
-            this.currentThemeName = currentTheme.themeName;
-            this.selectedPrimaryColor = currentTheme.primaryColor;
-            this.hasCustomTheme = true;
-            let settings: ThemeSettings = {
-              hideHomeAmounts: this.hideHomeAmounts,
-              primaryColor: currentTheme.primaryColor,
-              selectedThemeId: currentTheme.themeId,
-              updatedAt: MockData.getCurrentDateText() + ' 00:00:00'
-            };
-            return ThemeSettingsService.saveSettings(context, settings);
-          })
-          .then(() => {
-            this.notifyThemeChanged();
-            PageUi.showToast(this.getUIContext(), '已使用我的主题');
-          })
-          .catch(() => {
-            PageUi.showToast(this.getUIContext(), '自定义主题切换失败');
-          });
+    if (this.customTheme === null) {
+      PageUi.showToast(this.getUIContext(), '请先创建或编辑自定义主题');
+      return;
+    }
+    this.useTheme(this.customTheme);
+  }
+
+  // editTheme 进入主题编辑页，内置主题不允许直接编辑。
+  editTheme(theme: ThemeConfig): void {
+    if (theme.themeId === AppTheme.cutePinkThemeId) {
+      PageUi.showToast(this.getUIContext(), '内置主题不能直接编辑，请先复制为自定义主题');
+      return;
+    }
+    let params: ThemeRouteParams = { themeId: theme.themeId };
+    PageUi.pushUrlWithParams(this.getUIContext(), 'pages/CustomThemeEditPage', params);
+  }
+
+  // editCustomTheme 兼容旧入口，进入 custom_theme 编辑页。
+  editCustomTheme(): void {
+    let params: ThemeRouteParams = { themeId: AppTheme.customThemeId };
+    PageUi.pushUrlWithParams(this.getUIContext(), 'pages/CustomThemeEditPage', params);
+  }
+
+  // openThemeDetail 打开单套主题详情页。
+  openThemeDetail(theme: ThemeConfig): void {
+    let params: ThemeRouteParams = { themeId: theme.themeId };
+    PageUi.pushUrlWithParams(this.getUIContext(), 'pages/ThemeDetailPage', params);
+  }
+
+  // duplicateTheme 复制主题为一套新的本地自定义主题。
+  duplicateTheme(theme: ThemeConfig): void {
+    ThemeManager.duplicateTheme(PageUi.getAbilityContext(this.getUIContext()), theme.themeId)
+      .then(() => {
+        this.loadPageState();
+        PageUi.showToast(this.getUIContext(), '主题复制成功');
       })
       .catch(() => {
-        PageUi.showToast(this.getUIContext(), '自定义主题读取失败');
+        PageUi.showToast(this.getUIContext(), '主题复制失败');
       });
   }
 
-  // editCustomTheme 进入自定义主题编辑页。
-  editCustomTheme(): void {
-    PageUi.pushUrl(this.getUIContext(), 'pages/CustomThemeEditPage');
+  // deleteTheme 删除本地主题，删除当前主题时 ThemeManager 会先回退粉色小熊。
+  deleteTheme(theme: ThemeConfig): void {
+    ThemeManager.deleteTheme(PageUi.getAbilityContext(this.getUIContext()), theme.themeId)
+      .then(() => {
+        this.notifyThemeChanged();
+        this.loadPageState();
+        PageUi.showToast(this.getUIContext(), '主题已删除');
+      })
+      .catch(() => {
+        PageUi.showToast(this.getUIContext(), '主题删除失败，请稍后重试');
+      });
+  }
+
+  // startRenameTheme 开始重命名本地主题。
+  startRenameTheme(theme: ThemeConfig): void {
+    if (theme.themeId === AppTheme.cutePinkThemeId) {
+      PageUi.showToast(this.getUIContext(), '内置主题不能重命名');
+      return;
+    }
+    this.renameThemeId = theme.themeId;
+    this.renameThemeName = theme.themeName;
+  }
+
+  // confirmRenameTheme 保存主题名称，名称为空时提示。
+  confirmRenameTheme(): void {
+    if (this.renameThemeName.trim().length === 0) {
+      PageUi.showToast(this.getUIContext(), '主题名称不能为空');
+      return;
+    }
+    ThemeManager.renameTheme(PageUi.getAbilityContext(this.getUIContext()), this.renameThemeId, this.renameThemeName)
+      .then(() => {
+        this.renameThemeId = '';
+        this.renameThemeName = '';
+        this.loadPageState();
+        PageUi.showToast(this.getUIContext(), '主题已重命名');
+      })
+      .catch(() => {
+        PageUi.showToast(this.getUIContext(), '主题重命名失败');
+      });
+  }
+
+  // importThemePackage 选择并导入主题包，不自动切换当前主题。
+  async importThemePackage(): Promise<void> {
+    try {
+      let documentPicker = new picker.DocumentViewPicker(PageUi.getAbilityContext(this.getUIContext()));
+      let options = new picker.DocumentSelectOptions();
+      options.maxSelectNumber = 1;
+      options.fileSuffixFilters = ['小宇主题包|.zip,.xiaoyu-theme'];
+      let uris = await documentPicker.select(options);
+      if (uris.length === 0) {
+        return;
+      }
+      await ThemeManager.importThemePackage(PageUi.getAbilityContext(this.getUIContext()), uris[0]);
+      this.loadPageState();
+      PageUi.showToast(this.getUIContext(), '主题导入成功');
+    } catch (error) {
+      PageUi.showToast(this.getUIContext(), '主题导入失败，请检查主题包文件');
+    }
+  }
+
+  // exportThemePackage 选择导出位置并导出主题包，不包含账单或隐私数据。
+  async exportThemePackage(theme: ThemeConfig): Promise<void> {
+    try {
+      if (theme.themeId === AppTheme.cutePinkThemeId) {
+        PageUi.showToast(this.getUIContext(), '内置主题暂不支持导出');
+        return;
+      }
+      let documentPicker = new picker.DocumentViewPicker(PageUi.getAbilityContext(this.getUIContext()));
+      let options = new picker.DocumentSaveOptions();
+      options.newFileNames = [this.safeExportName(theme.themeName) + '.zip'];
+      options.fileSuffixChoices = ['小宇主题包|.zip'];
+      let uris = await documentPicker.save(options);
+      if (uris.length === 0) {
+        return;
+      }
+      await ThemeManager.exportThemePackage(PageUi.getAbilityContext(this.getUIContext()), theme.themeId, uris[0]);
+      PageUi.showToast(this.getUIContext(), '主题包导出成功');
+    } catch (error) {
+      PageUi.showToast(this.getUIContext(), '主题包导出失败，请稍后重试');
+    }
+  }
+
+  // safeExportName 清理导出文件名，避免非法字符影响保存。
+  safeExportName(name: string): string {
+    let result = '';
+    for (let index = 0; index < name.length; index++) {
+      let char = name.charAt(index);
+      if (char === '/' || char === '\\' || char === ':' || char === '*' || char === '?' || char === '"' || char === '<' || char === '>' || char === '|') {
+        continue;
+      }
+      result += char;
+    }
+    return result.length > 0 ? result : 'xiaoyu_theme';
   }
 
   // restoreDefaultTheme 恢复内置粉色小熊主题，不删除账单数据。
   restoreDefaultTheme(): void {
-    this.selectBuiltInTheme(AppTheme.cutePinkTheme);
+    this.useTheme(AppTheme.cutePinkTheme);
   }
 
   // notifyThemeChanged 通知主入口刷新主题相关状态，不触碰账单数据。
   notifyThemeChanged(): void {
     let currentVersion = AppStorage.get<number>('xiaoyu_theme_refresh_version') ?? 0;
     AppStorage.setOrCreate('xiaoyu_theme_refresh_version', currentVersion + 1);
+  }
+
+  // themeTypeText 返回主题类型展示文本。
+  themeTypeText(theme: ThemeConfig): string {
+    if (theme.themeId === AppTheme.cutePinkThemeId) {
+      return '内置主题';
+    }
+    if (theme.themeId === AppTheme.customThemeId) {
+      return '我的主题';
+    }
+    return '导入主题';
+  }
+
+  // getThemeTitle 返回当前主题色名称。
+  getThemeTitle(): string {
+    if (this.selectedPrimaryColor === AppTheme.yellowPrimaryColor) {
+      return '暖黄主题';
+    }
+    if (this.selectedPrimaryColor === AppTheme.greenPrimaryColor) {
+      return '薄荷主题';
+    }
+    if (this.selectedPrimaryColor === AppTheme.bluePrimaryColor) {
+      return '晴蓝主题';
+    }
+    return '粉色小熊';
   }
 
   // themeColorChip 渲染可点击的主题色块。
@@ -267,80 +385,7 @@ struct ThemeSettingsPage {
     .alignItems(VerticalAlign.Center);
   }
 
-  // builtInThemeRow 渲染内置主题列表项。
-  @Builder
-  builtInThemeRow(theme: ThemeConfig) {
-    Row() {
-      Column() {
-        Text(theme.themeName)
-          .fontSize(16)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(AppTheme.colors.titleText);
-        Text(theme.themeId)
-          .fontSize(12)
-          .fontColor(AppTheme.colors.secondaryText)
-          .margin({ top: 4 });
-      }
-      .layoutWeight(1)
-      .alignItems(HorizontalAlign.Start);
-
-      Text(this.selectedThemeId === theme.themeId ? '已使用' : '使用')
-        .fontSize(13)
-        .fontColor(this.selectedThemeId === theme.themeId ? AppTheme.colors.whiteText : AppTheme.colors.primaryOrange)
-        .textAlign(TextAlign.Center)
-        .height(32)
-        .padding({ left: 14, right: 14 })
-        .borderRadius(16)
-        .backgroundColor(this.selectedThemeId === theme.themeId ? AppTheme.colors.primaryOrange : AppTheme.colors.lightOrangeBackground);
-    }
-    .width('100%')
-    .padding({ top: 12, bottom: 12 })
-    .alignItems(VerticalAlign.Center)
-    .onClick(() => this.selectBuiltInTheme(theme));
-  }
-
-  // customThemeRow 渲染我的主题入口。
-  @Builder
-  customThemeRow() {
-    Row() {
-      Column() {
-        Text('我的主题')
-          .fontSize(16)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(AppTheme.colors.titleText);
-        Text(this.hasCustomTheme ? '已保存 custom_theme 配置' : '还未创建，编辑后自动生成')
-          .fontSize(12)
-          .fontColor(AppTheme.colors.secondaryText)
-          .margin({ top: 4 });
-      }
-      .layoutWeight(1)
-      .alignItems(HorizontalAlign.Start);
-
-      Button('编辑')
-        .height(32)
-        .fontSize(13)
-        .fontColor(AppTheme.colors.primaryOrange)
-        .backgroundColor(AppTheme.colors.lightOrangeBackground)
-        .borderRadius(16)
-        .padding({ left: 12, right: 12 })
-        .margin({ right: 8 })
-        .onClick(() => this.editCustomTheme());
-
-      Button(this.selectedThemeId === AppTheme.customThemeId ? '已使用' : '使用')
-        .height(32)
-        .fontSize(13)
-        .fontColor(this.selectedThemeId === AppTheme.customThemeId ? AppTheme.colors.whiteText : AppTheme.colors.primaryOrange)
-        .backgroundColor(this.selectedThemeId === AppTheme.customThemeId ? AppTheme.colors.primaryOrange : AppTheme.colors.lightOrangeBackground)
-        .borderRadius(16)
-        .padding({ left: 12, right: 12 })
-        .onClick(() => this.useCustomTheme());
-    }
-    .width('100%')
-    .padding({ top: 12, bottom: 12 })
-    .alignItems(VerticalAlign.Center);
-  }
-
-  // currentThemePreview 渲染当前主题的轻量预览，不读取真实账单数据。
+  // currentThemePreview 渲染当前主题轻量预览，不读取真实账单数据。
   @Builder
   currentThemePreview() {
     Column() {
@@ -350,7 +395,7 @@ struct ThemeSettingsPage {
         .fontColor(AppTheme.colors.titleText)
         .width('100%');
       Row() {
-        Text('支')
+        Text('主')
           .fontSize(14)
           .fontWeight(FontWeight.Bold)
           .fontColor(AppTheme.colors.whiteText)
@@ -364,7 +409,7 @@ struct ThemeSettingsPage {
             .fontSize(14)
             .fontWeight(FontWeight.Medium)
             .fontColor(AppTheme.colors.titleText);
-          Text('柔和背景 · 圆角卡片 · 底部导航图标')
+          Text('背景、圆角卡片、底部导航图标按当前主题显示')
             .fontSize(12)
             .fontColor(AppTheme.colors.secondaryText)
             .margin({ top: 4 });
@@ -385,6 +430,176 @@ struct ThemeSettingsPage {
     .borderRadius(AppTheme.radius.heroCard)
     .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
     .margin({ bottom: 16 });
+  }
+
+  // themePreviewCard 展示单套主题预览和管理操作。
+  @Builder
+  themePreviewCard(theme: ThemeConfig) {
+    Column() {
+      Stack() {
+        Image(AppTheme.getImageSource(theme.pageBackgroundImage, AppTheme.cutePinkTheme.pageBackgroundImage))
+          .width('100%')
+          .height('100%')
+          .objectFit(ImageFit.Cover)
+          .opacity(0.28);
+        Column() {
+          Row() {
+            Column() {
+              Text(theme.themeName)
+                .fontSize(16)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(theme.textPrimaryColor);
+              Text(this.themeTypeText(theme) + ' · ' + theme.themeId)
+                .fontSize(11)
+                .fontColor(theme.textSecondaryColor)
+                .margin({ top: 3 });
+            }
+            .layoutWeight(1)
+            .alignItems(HorizontalAlign.Start);
+            Text(this.selectedThemeId === theme.themeId ? '使用中' : '可使用')
+              .fontSize(12)
+              .fontColor(this.selectedThemeId === theme.themeId ? '#FFFFFF' : theme.primaryColor)
+              .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+              .borderRadius(14)
+              .backgroundColor(this.selectedThemeId === theme.themeId ? theme.primaryColor : theme.accentColor);
+          }
+          .width('100%');
+
+          Row() {
+            Stack() {
+              Image(AppTheme.getImageSource(theme.cardBackgroundImage, AppTheme.cutePinkTheme.cardBackgroundImage))
+                .width('100%')
+                .height('100%')
+                .objectFit(ImageFit.Cover)
+                .opacity(0.9);
+              Column() {
+                Text('本月支出')
+                  .fontSize(11)
+                  .fontColor('#FFFFFF')
+                  .opacity(0.9);
+                Text('3861.04')
+                  .fontSize(20)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor('#FFFFFF')
+                  .margin({ top: 4 });
+              }
+              .width('100%')
+              .height('100%')
+              .justifyContent(FlexAlign.Center)
+              .alignItems(HorizontalAlign.Start)
+              .padding(12);
+            }
+            .layoutWeight(1)
+            .height(86)
+            .borderRadius(theme.cardRadius)
+            .clip(true);
+
+            Column() {
+              Blank()
+                .width(28)
+                .height(28)
+                .borderRadius(14)
+                .backgroundColor(theme.primaryColor);
+              Image(AppTheme.getImageSource(theme.navHomeSelectedIcon, AppTheme.cutePinkTheme.navHomeSelectedIcon))
+                .width(26)
+                .height(26)
+                .objectFit(ImageFit.Contain)
+                .margin({ top: 8 });
+              Text('首页')
+                .fontSize(10)
+                .fontColor(theme.navSelectedColor)
+                .margin({ top: 3 });
+            }
+            .width(76)
+            .height(86)
+            .justifyContent(FlexAlign.Center)
+            .alignItems(HorizontalAlign.Center)
+            .backgroundColor(theme.navBackgroundColor)
+            .borderRadius(20)
+            .margin({ left: 10 });
+          }
+          .width('100%')
+          .margin({ top: 12 });
+        }
+        .width('100%')
+        .padding(14);
+      }
+      .width('100%')
+      .height(172)
+      .backgroundColor(theme.pageBackgroundColor)
+      .borderRadius(22)
+      .clip(true);
+
+      if (this.renameThemeId === theme.themeId) {
+        Row() {
+          TextInput({ text: this.renameThemeName, placeholder: '主题名称' })
+            .height(36)
+            .fontSize(13)
+            .layoutWeight(1)
+            .backgroundColor(AppTheme.colors.lightOrangeBackground)
+            .borderRadius(18)
+            .onChange((value: string) => this.renameThemeName = value);
+          Button('保存')
+            .height(34)
+            .fontSize(12)
+            .fontColor('#FFFFFF')
+            .backgroundColor(AppTheme.colors.primaryOrange)
+            .borderRadius(17)
+            .margin({ left: 8 })
+            .onClick(() => this.confirmRenameTheme());
+          Button('取消')
+            .height(34)
+            .fontSize(12)
+            .fontColor(AppTheme.colors.primaryOrange)
+            .backgroundColor(AppTheme.colors.lightOrangeBackground)
+            .borderRadius(17)
+            .margin({ left: 8 })
+            .onClick(() => {
+              this.renameThemeId = '';
+              this.renameThemeName = '';
+            });
+        }
+        .width('100%')
+        .margin({ top: 10 });
+      } else {
+        Flex({ wrap: FlexWrap.Wrap }) {
+          this.actionButton(this.selectedThemeId === theme.themeId ? '使用中' : '使用', () => this.useTheme(theme), this.selectedThemeId === theme.themeId);
+          this.actionButton('详情', () => this.openThemeDetail(theme), false);
+          if (theme.themeId !== AppTheme.cutePinkThemeId) {
+            this.actionButton('编辑', () => this.editTheme(theme), false);
+          }
+          this.actionButton('复制', () => this.duplicateTheme(theme), false);
+          if (theme.themeId !== AppTheme.cutePinkThemeId) {
+            this.actionButton('重命名', () => this.startRenameTheme(theme), false);
+            this.actionButton('导出', () => this.exportThemePackage(theme), false);
+            this.actionButton('删除', () => this.deleteTheme(theme), false);
+          }
+        }
+        .width('100%')
+        .margin({ top: 10 });
+      }
+    }
+    .width('100%')
+    .padding(14)
+    .backgroundColor(AppTheme.colors.cardBackground)
+    .borderRadius(AppTheme.radius.card)
+    .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+    .margin({ bottom: 14 });
+  }
+
+  // actionButton 渲染主题卡片内的操作按钮。
+  @Builder
+  actionButton(title: string, action: () => void, active: boolean) {
+    Button(title)
+      .height(32)
+      .fontSize(12)
+      .fontColor(active ? AppTheme.colors.whiteText : AppTheme.colors.primaryOrange)
+      .backgroundColor(active ? AppTheme.colors.primaryOrange : AppTheme.colors.lightOrangeBackground)
+      .borderRadius(16)
+      .padding({ left: 12, right: 12 })
+      .margin({ right: 8, top: 8 })
+      .enabled(!active)
+      .onClick(action);
   }
 
   // build 组合主题设置页面。
@@ -415,41 +630,98 @@ struct ThemeSettingsPage {
           this.currentThemePreview();
 
           Column() {
-            Text('内置主题')
+            Text('主题包')
               .fontSize(18)
               .fontWeight(FontWeight.Bold)
               .fontColor(AppTheme.colors.titleText)
               .width('100%')
-              .margin({ bottom: 4 });
-            ForEach(this.builtInThemes, (theme: ThemeConfig, index: number) => {
-              this.builtInThemeRow(theme);
-              if (index < this.builtInThemes.length - 1) {
-                Divider().height(1).color(AppTheme.colors.divider);
-              }
-            }, (theme: ThemeConfig) => theme.themeId)
+              .margin({ bottom: 12 });
+            Button('导入主题包')
+              .width('100%')
+              .height(42)
+              .fontSize(14)
+              .fontColor('#FFFFFF')
+              .backgroundColor(AppTheme.colors.primaryOrange)
+              .borderRadius(21)
+              .onClick(() => this.importThemePackage());
           }
           .width('100%')
-          .padding({ left: 16, right: 16, top: 16, bottom: 8 })
+          .padding(16)
           .backgroundColor(AppTheme.colors.cardBackground)
           .borderRadius(AppTheme.radius.card)
           .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
           .margin({ bottom: 16 });
 
           Column() {
-            Text('自定义主题')
+            Text('内置主题')
               .fontSize(18)
               .fontWeight(FontWeight.Bold)
               .fontColor(AppTheme.colors.titleText)
               .width('100%')
-              .margin({ bottom: 4 });
-            this.customThemeRow();
+              .margin({ bottom: 12 });
+            ForEach(this.builtInThemes, (theme: ThemeConfig) => {
+              this.themePreviewCard(theme);
+            }, (theme: ThemeConfig) => theme.themeId)
           }
-          .width('100%')
-          .padding({ left: 16, right: 16, top: 16, bottom: 8 })
-          .backgroundColor(AppTheme.colors.cardBackground)
-          .borderRadius(AppTheme.radius.card)
-          .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
-          .margin({ bottom: 16 });
+          .width('100%');
+
+          Column() {
+            Text('我的主题')
+              .fontSize(18)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(AppTheme.colors.titleText)
+              .width('100%')
+              .margin({ bottom: 12 });
+            if (this.customTheme === null) {
+              Column() {
+                Text('还未创建，编辑后自动生成')
+                  .fontSize(14)
+                  .fontColor(AppTheme.colors.secondaryText)
+                  .width('100%');
+                Button('编辑我的主题')
+                  .width('100%')
+                  .height(40)
+                  .fontSize(14)
+                  .fontColor(AppTheme.colors.primaryOrange)
+                  .backgroundColor(AppTheme.colors.lightOrangeBackground)
+                  .borderRadius(20)
+                  .margin({ top: 12 })
+                  .onClick(() => this.editCustomTheme());
+              }
+              .width('100%')
+              .padding(16)
+              .backgroundColor(AppTheme.colors.cardBackground)
+              .borderRadius(AppTheme.radius.card)
+              .margin({ bottom: 14 });
+            } else {
+              this.themePreviewCard(this.customTheme);
+            }
+          }
+          .width('100%');
+
+          Column() {
+            Text('导入主题')
+              .fontSize(18)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(AppTheme.colors.titleText)
+              .width('100%')
+              .margin({ bottom: 12 });
+            if (this.importedThemes.length === 0) {
+              Text('暂无导入主题')
+                .fontSize(14)
+                .fontColor(AppTheme.colors.secondaryText)
+                .width('100%')
+                .padding(16)
+                .backgroundColor(AppTheme.colors.cardBackground)
+                .borderRadius(AppTheme.radius.card)
+                .margin({ bottom: 14 });
+            } else {
+              ForEach(this.importedThemes, (theme: ThemeConfig) => {
+                this.themePreviewCard(theme);
+              }, (theme: ThemeConfig) => theme.themeId)
+            }
+          }
+          .width('100%');
 
           Column() {
             Text('内置主题主色 · ' + this.getThemeTitle())

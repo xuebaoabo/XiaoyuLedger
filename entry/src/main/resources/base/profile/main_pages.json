@@ -12,6 +12,7 @@
     "pages/AboutPage",
     "pages/DataBackupPage",
     "pages/ThemeSettingsPage",
+    "pages/ThemeDetailPage",
     "pages/CustomThemeEditPage",
     "pages/SmartBookkeepingPage",
     "pages/NotificationParseTestPage",

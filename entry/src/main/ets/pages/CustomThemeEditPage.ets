@@ -6,26 +6,51 @@ import { ThemeManager } from '../theme/ThemeManager';
 import photoAccessHelper from '@ohos.file.photoAccessHelper';
 import fs from '@ohos.file.fs';
 
+interface ThemeEditParams {
+  themeId?: string;
+}
+
 // CustomThemeEditPage 编辑 custom_theme，自定义配置保存前不会影响真实首页主题。
 @Entry
 @Component
 struct CustomThemeEditPage {
   @State draft: ThemeConfig = AppTheme.createCustomThemeFromBase(AppTheme.getDefaultTheme());
   @State previewVersion: number = 0;
+  @State editingThemeId: string = AppTheme.customThemeId;
   colorOptions: string[] = ['#FF8FB1', '#8CCBFF', '#FFF8F1', '#FFD86B', '#69D7B0', '#C7B8FF', '#3A2B2B', '#FFFFFF'];
 
-  // aboutToAppear 首次进入时基于当前主题创建自定义主题。
+  // aboutToAppear 首次进入时读取路由 themeId，支持编辑 custom_theme 和导入主题。
   aboutToAppear(): void {
     let context = PageUi.getAbilityContext(this.getUIContext());
-    ThemeManager.getOrCreateCustomTheme(context)
+    this.editingThemeId = this.getEditingThemeId();
+    if (this.editingThemeId === AppTheme.cutePinkThemeId) {
+      PageUi.showToast(this.getUIContext(), '内置主题不能直接编辑，请先复制为自定义主题');
+      PageUi.back(this.getUIContext());
+      return;
+    }
+    ThemeManager.getEditableTheme(context, this.editingThemeId)
       .then((theme: ThemeConfig) => {
         this.draft = AppTheme.copyThemeConfig(theme);
+        this.editingThemeId = this.draft.themeId;
         this.previewVersion++;
       })
       .catch(() => {
         this.draft = AppTheme.createCustomThemeFromBase(AppTheme.getDefaultTheme());
-        PageUi.showToast(this.getUIContext(), '自定义主题加载失败，已使用默认配置');
+        this.editingThemeId = this.draft.themeId;
+        PageUi.showToast(this.getUIContext(), '主题加载失败，已使用默认配置');
       });
+  }
+
+  // getEditingThemeId 从路由参数读取当前编辑的主题 ID，缺失时兼容旧入口 custom_theme。
+  getEditingThemeId(): string {
+    try {
+      let params = this.getUIContext().getRouter().getParams() as ThemeEditParams;
+      if (params !== undefined && params !== null && typeof params.themeId === 'string' && params.themeId.length > 0) {
+        return params.themeId;
+      }
+    } catch (error) {
+    }
+    return AppTheme.customThemeId;
   }
 
   // updateName 修改主题名称并实时刷新预览。
@@ -104,6 +129,11 @@ struct CustomThemeEditPage {
       themeId: this.draft.themeId,
       themeName: this.draft.themeName,
       isBuiltIn: this.draft.isBuiltIn,
+      themePackageVersion: this.draft.themePackageVersion,
+      author: this.draft.author,
+      description: this.draft.description,
+      createdAt: this.draft.createdAt,
+      updatedAt: this.draft.updatedAt,
       pageBackgroundColor: this.draft.pageBackgroundColor,
       pageBackgroundImage: this.draft.pageBackgroundImage,
       cardBackgroundColor: this.draft.cardBackgroundColor,
@@ -155,28 +185,58 @@ struct CustomThemeEditPage {
         PageUi.showToast(this.getUIContext(), '暂不支持该图片格式，请选择 png、jpg、jpeg 或 webp 图片');
         return;
       }
-      let importedPath = this.copyThemeImage(sourceUri, folder, extension);
+      let importedPath = await this.copyThemeImage(sourceUri, folder, extension);
       this.updateImageField(field, importedPath);
+      PageUi.showToast(this.getUIContext(), '图片已导入');
     } catch (error) {
-      console.error('[Theme] 图片导入失败');
+      console.error('[Theme] 图片导入失败：' + JSON.stringify(error));
       PageUi.showToast(this.getUIContext(), '图片导入失败，请重新选择');
     }
   }
 
   // copyThemeImage 将相册临时 URI 复制到应用沙箱，配置中只保存沙箱路径。
-  copyThemeImage(sourceUri: string, folder: string, extension: string): string {
+  async copyThemeImage(sourceUri: string, folder: string, extension: string): Promise<string> {
     let context = PageUi.getAbilityContext(this.getUIContext()) as common.UIAbilityContext;
-    let dirPath = context.filesDir + '/themes/custom_theme/' + folder;
-    let fileName = new Date().getTime().toString() + '.' + extension;
+    let dirPath = context.filesDir + '/themes/' + ThemeManager.sanitizeThemeId(this.editingThemeId) + '/' + folder;
+    let fileName = new Date().getTime().toString() + '_' + Math.floor(Math.random() * 100000).toString() + '.' + extension;
     let destPath = dirPath + '/' + fileName;
     try {
-      fs.mkdirSync(dirPath, true);
-      fs.copyFileSync(sourceUri, destPath);
-      return destPath;
+      this.ensureThemeDir(dirPath);
+      let readableUri = await this.getReadablePhotoUri(context, sourceUri);
+      this.copyImageUriToSandbox(readableUri, destPath);
+      return 'file://' + destPath;
     } catch (error) {
-      console.error('[Theme] 主题图片复制到沙箱失败');
+      console.error('[Theme] 主题图片复制到沙箱失败：' + JSON.stringify(error));
       throw new Error('图片导入失败');
     }
+  }
+
+  // ensureThemeDir 确保主题资源目录存在，避免目录已存在时重复 mkdir 导致导入失败。
+  ensureThemeDir(dirPath: string): void {
+    try {
+      if (fs.accessSync(dirPath)) {
+        return;
+      }
+    } catch (error) {
+    }
+    fs.mkdirSync(dirPath, true);
+  }
+
+  // getReadablePhotoUri 对相册 URI 申请单文件临时读授权，普通沙箱路径直接返回。
+  async getReadablePhotoUri(context: common.UIAbilityContext, sourceUri: string): Promise<string> {
+    if (!sourceUri.startsWith('file://media/')) {
+      return sourceUri;
+    }
+    try {
+      let helper = photoAccessHelper.getPhotoAccessHelper(context);
+      let authorizedUris = await helper.requestPhotoUrisReadPermission([sourceUri]);
+      if (authorizedUris.length > 0 && authorizedUris[0].length > 0) {
+        return authorizedUris[0];
+      }
+    } catch (error) {
+      console.error('[Theme] 相册图片临时读授权失败，继续尝试原始 URI：' + JSON.stringify(error));
+    }
+    return sourceUri;
   }
 
   // getImageExtension 从 URI 中读取扩展名，缺失时按 jpg 保存。
@@ -194,34 +254,53 @@ struct CustomThemeEditPage {
     return extension === 'png' || extension === 'jpg' || extension === 'jpeg' || extension === 'webp';
   }
 
-  // saveOnly 仅保存 custom_theme，不切换当前 App 主题。
+  // saveOnly 仅保存当前编辑主题，不切换当前 App 主题。
   saveOnly(): void {
-    ThemeManager.saveCustomTheme(PageUi.getAbilityContext(this.getUIContext()), this.draft)
+    let context = PageUi.getAbilityContext(this.getUIContext());
+    let isCurrentTheme = ThemeManager.getCurrentTheme().themeId === this.draft.themeId;
+    ThemeManager.saveTheme(context, this.draft)
       .then(() => {
-        PageUi.showToast(this.getUIContext(), '自定义主题已保存');
+        if (isCurrentTheme) {
+          // 当前正在使用的主题被保存时立即重新应用，避免必须重启 App 才生效。
+          ThemeManager.applyTheme(context, this.draft.themeId)
+            .then(() => {
+              this.notifyThemeChanged();
+              PageUi.showToast(this.getUIContext(), '主题已保存并应用');
+            })
+            .catch(() => {
+              PageUi.showToast(this.getUIContext(), '主题保存成功，应用失败');
+            });
+          return;
+        }
+        PageUi.showToast(this.getUIContext(), '主题已保存');
       })
       .catch(() => {
-        PageUi.showToast(this.getUIContext(), '自定义主题保存失败');
+        PageUi.showToast(this.getUIContext(), '主题保存失败');
       });
   }
 
-  // saveAndUse 保存 custom_theme 并立即切换当前 App 主题。
+  // saveAndUse 保存当前编辑主题并立即切换当前 App 主题。
   saveAndUse(): void {
     let context = PageUi.getAbilityContext(this.getUIContext());
-    ThemeManager.saveCustomTheme(context, this.draft)
-      .then(() => ThemeManager.applyTheme(context, AppTheme.customThemeId))
+    ThemeManager.saveTheme(context, this.draft)
+      .then(() => ThemeManager.applyTheme(context, this.draft.themeId))
       .then(() => {
         this.notifyThemeChanged();
-        PageUi.showToast(this.getUIContext(), '已使用我的主题');
+        PageUi.showToast(this.getUIContext(), '已使用该主题');
       })
       .catch(() => {
-        PageUi.showToast(this.getUIContext(), '自定义主题保存失败');
+        PageUi.showToast(this.getUIContext(), '主题保存失败');
       });
   }
 
-  // restoreCutePink 重置编辑草稿为粉色小熊配置，但仍保存为 custom_theme。
+  // restoreCutePink 重置编辑草稿为粉色小熊配置，但保留当前编辑主题 ID。
   restoreCutePink(): void {
+    let keepId = this.draft.themeId;
+    let keepName = this.draft.themeName;
     this.draft = AppTheme.createCustomThemeFromBase(AppTheme.getDefaultTheme());
+    this.draft.themeId = keepId;
+    this.draft.themeName = keepName;
+    this.draft.isBuiltIn = false;
     this.previewVersion++;
     this.saveOnly();
   }
@@ -495,6 +574,22 @@ struct CustomThemeEditPage {
     .height('100%')
     .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Center);
+  }
+
+  // copyImageUriToSandbox 通过文件描述符复制图片，兼容 PhotoPicker 返回的媒体 URI。
+  copyImageUriToSandbox(sourceUri: string, destPath: string): void {
+    let sourceFile: fs.File | undefined = undefined;
+    try {
+      sourceFile = fs.openSync(sourceUri, fs.OpenMode.READ_ONLY);
+      fs.copyFileSync(sourceFile.fd, destPath);
+    } catch (error) {
+      console.error('[Theme] 图片文件描述符复制失败：' + JSON.stringify(error));
+      throw new Error('图片复制失败');
+    } finally {
+      if (sourceFile !== undefined) {
+        fs.closeSync(sourceFile);
+      }
+    }
   }
 
   // build 组合自定义主题编辑页。

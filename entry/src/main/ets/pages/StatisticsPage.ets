@@ -34,6 +34,8 @@ export struct StatisticsPage {
   @Link records: LedgerRecord[];
   @Link accounts: AccountModel[];
   @Link categories: CategoryModel[];
+  // themeRefreshVersion 用于主题切换后刷新统计页面样式，不影响统计计算逻辑。
+  @StorageLink('xiaoyu_theme_refresh_version') themeRefreshVersion: number = 0;
   @State selectedType: RecordType = RecordType.Expense;
   @State periodMode: string = 'month';
   @State viewYear: number = MockData.getCurrentYear();
@@ -632,6 +634,7 @@ export struct StatisticsPage {
     }
     .width('100%')
     .height('100%')
+    .id('statistics_theme_' + this.themeRefreshVersion.toString())
     .backgroundColor(AppTheme.colors.appBackground)
   }
 }

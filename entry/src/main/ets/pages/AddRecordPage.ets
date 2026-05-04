@@ -18,6 +18,8 @@ import { AppTheme } from '../theme/AppTheme';
 export struct AddRecordPage {
   @Link accounts: AccountModel[];
   @Link categories: CategoryModel[];
+  // themeRefreshVersion 用于主题切换后刷新记账页面样式，不影响记账保存逻辑。
+  @StorageLink('xiaoyu_theme_refresh_version') themeRefreshVersion: number = 0;
   @State selectedType: RecordType = RecordType.Expense;
   @State selectedCategoryId: string = 'cat-food';
   @State selectedAccountId: string = 'acc-cash';
@@ -854,6 +856,7 @@ export struct AddRecordPage {
     .width('100%')
     .height('100%')
     .padding({ left: 18, right: 18, top: 18, bottom: 14 })
+    .id('add_record_theme_' + this.themeRefreshVersion.toString())
     .backgroundColor(AppTheme.colors.appBackground)
   }
 }

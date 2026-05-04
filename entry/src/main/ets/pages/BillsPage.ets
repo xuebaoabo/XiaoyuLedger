@@ -14,6 +14,8 @@ export struct BillsPage {
   @Link records: LedgerRecord[];
   @Link accounts: AccountModel[];
   @Link categories: CategoryModel[];
+  // themeRefreshVersion 用于主题切换后刷新账单页面样式，不影响账单筛选和编辑逻辑。
+  @StorageLink('xiaoyu_theme_refresh_version') themeRefreshVersion: number = 0;
   @Link editingRecordId: string;
   @State editType: RecordType = RecordType.Expense;
   @State editAmountText: string = '';
@@ -1632,6 +1634,7 @@ export struct BillsPage {
       }
       .width('100%')
       .height('100%')
+      .id('bills_theme_' + this.themeRefreshVersion.toString())
       .backgroundColor(AppTheme.colors.appBackground)
     }
   }

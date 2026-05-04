@@ -12,6 +12,8 @@ export struct HomePage {
   @Link records: LedgerRecord[];
   @Link accounts: AccountModel[];
   @Link hideAmounts: boolean;
+  // themeRefreshVersion 用于主题切换后刷新首页样式，不影响首页真实账单数据。
+  @StorageLink('xiaoyu_theme_refresh_version') themeRefreshVersion: number = 0;
   private scroller: Scroller = new Scroller();
   onSwitchTab: (index: number) => void = (index: number) => {
   };
@@ -526,6 +528,7 @@ export struct HomePage {
     }
     .width('100%')
     .height('100%')
+    .id('home_theme_' + this.themeRefreshVersion.toString())
     .backgroundColor(AppTheme.colors.appBackground);
   }
 }

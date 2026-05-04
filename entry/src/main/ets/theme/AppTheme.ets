@@ -185,6 +185,11 @@ export class AppTheme {
       themeId: source.themeId,
       themeName: source.themeName,
       isBuiltIn: source.isBuiltIn,
+      themePackageVersion: source.themePackageVersion,
+      author: source.author,
+      description: source.description,
+      createdAt: source.createdAt,
+      updatedAt: source.updatedAt,
       pageBackgroundColor: source.pageBackgroundColor,
       pageBackgroundImage: source.pageBackgroundImage,
       cardBackgroundColor: source.cardBackgroundColor,
@@ -228,6 +233,11 @@ export class AppTheme {
       themeId: AppTheme.resolveText(theme.themeId, fallback.themeId, 'cute_pink'),
       themeName: AppTheme.resolveText(theme.themeName, fallback.themeName, '粉色小熊'),
       isBuiltIn: theme.isBuiltIn === true,
+      themePackageVersion: theme.themePackageVersion,
+      author: theme.author,
+      description: theme.description,
+      createdAt: theme.createdAt,
+      updatedAt: theme.updatedAt,
       pageBackgroundColor: AppTheme.resolveText(theme.pageBackgroundColor, fallback.pageBackgroundColor, '#FFF8F1'),
       pageBackgroundImage: AppTheme.resolveText(theme.pageBackgroundImage, fallback.pageBackgroundImage, ''),
       cardBackgroundColor: AppTheme.resolveText(theme.cardBackgroundColor, fallback.cardBackgroundColor, '#FFFFFF'),
@@ -268,7 +278,7 @@ export class AppTheme {
       try {
         let checkPath = safeValue.startsWith('file://') ? safeValue.substring(7) : safeValue;
         if (fs.accessSync(checkPath)) {
-          return safeValue;
+          return safeValue.startsWith('file://') ? safeValue : 'file://' + safeValue;
         }
       } catch (error) {
         console.error('[Theme] 主题图片不存在，已使用默认资源：' + safeValue);

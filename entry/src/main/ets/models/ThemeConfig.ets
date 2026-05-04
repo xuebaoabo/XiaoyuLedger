@@ -3,6 +3,11 @@ export interface ThemeConfig {
   themeId: string;
   themeName: string;
   isBuiltIn: boolean;
+  themePackageVersion?: number;
+  author?: string;
+  description?: string;
+  createdAt?: string;
+  updatedAt?: string;
 
   pageBackgroundColor: string;
   pageBackgroundImage: string;

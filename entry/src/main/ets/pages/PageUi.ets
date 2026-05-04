@@ -32,4 +32,13 @@ export class PageUi {
     } catch (error) {
     }
   }
+
+  // pushUrlWithParams 携带简单参数跳转页面，供主题编辑页传入 themeId。
+  static pushUrlWithParams(uiContext: UIContext, url: string, params: Object): void {
+    try {
+      uiContext.getRouter().pushUrl({ url: url, params: params }).catch(() => {
+      });
+    } catch (error) {
+    }
+  }
 }

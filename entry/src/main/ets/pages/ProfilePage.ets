@@ -10,6 +10,8 @@ import { AppTheme } from '../theme/AppTheme';
 export struct ProfilePage {
   @State profileName: string = '未登录';
   @State profileSubtitle: string = '登录后可开启云备份';
+  // themeRefreshVersion 用于主题切换后刷新我的页面样式，不影响账号和设置逻辑。
+  @StorageLink('xiaoyu_theme_refresh_version') themeRefreshVersion: number = 0;
 
   // aboutToAppear 进入我的页面时加载账号状态。
   aboutToAppear(): void {
@@ -217,6 +219,7 @@ export struct ProfilePage {
     }
     .width('100%')
     .height('100%')
+    .id('profile_theme_' + this.themeRefreshVersion.toString())
     .backgroundColor(AppTheme.colors.appBackground)
   }
 }
