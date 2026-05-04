@@ -124,6 +124,22 @@ export struct HomePage {
     return AppTheme.currentTheme.cardBackgroundColor;
   }
 
+  // getGreeting 根据当前时间返回对应的问候语。
+  getGreeting(): string {
+    let hour = new Date().getHours();
+    if (hour >= 5 && hour < 9) {
+      return '早上好';
+    } else if (hour >= 9 && hour < 12) {
+      return '上午好';
+    } else if (hour >= 12 && hour < 14) {
+      return '中午好';
+    } else if (hour >= 14 && hour < 18) {
+      return '下午好';
+    } else {
+      return '晚上好';
+    }
+  }
+
   // getTodayDateText 返回首页顶部当前日期文案。
   getTodayDateText(): string {
     let now = new Date();
@@ -198,7 +214,7 @@ export struct HomePage {
       Scroll(this.scroller) {
         Column() {
           Column() {
-            Text('早上好，小宇~')
+            Text(this.getGreeting() + '，小宇~')
               .fontSize(20)
               .fontWeight(FontWeight.Bold)
               .fontColor(AppTheme.colors.titleText);
@@ -273,7 +289,7 @@ export struct HomePage {
                   .fontWeight(FontWeight.Medium)
                   .fontColor(AppTheme.colors.whiteText)
                   .opacity(0.9)
-                  .margin({ top: 8 });
+                  .margin({ top: 25 });
               }
               .width(90)
               .alignItems(HorizontalAlign.Center)
