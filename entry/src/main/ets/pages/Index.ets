@@ -10,6 +10,7 @@ import { CloudSyncService } from '../services/CloudSyncService';
 import { ThemeSettings } from '../models/ThemeSettingsModel';
 import { ThemeSettingsService } from '../services/ThemeSettingsService';
 import { AppTheme } from '../theme/AppTheme';
+import { ThemeManager } from '../theme/ThemeManager';
 import { AddRecordPage } from './AddRecordPage';
 import { BillsPage } from './BillsPage';
 import { HomePage } from './HomePage';
@@ -101,9 +102,13 @@ struct Index {
 
   // loadThemeSettings 从本地存储加载显示设置。
   loadThemeSettings(): void {
-    ThemeSettingsService.loadSettings(PageUi.getAbilityContext(this.getUIContext()))
+    let context = PageUi.getAbilityContext(this.getUIContext());
+    ThemeManager.initialize(context)
+      .then(() => ThemeSettingsService.loadSettings(context))
       .then((settings: ThemeSettings) => {
-        AppTheme.applyPrimaryColor(settings.primaryColor);
+        if (ThemeManager.getCurrentTheme().themeId === AppTheme.cutePinkThemeId) {
+          AppTheme.applyPrimaryColor(settings.primaryColor);
+        }
         this.themePrimaryColor = settings.primaryColor;
         this.hideHomeAmounts = settings.hideHomeAmounts;
       })
@@ -127,14 +132,38 @@ struct Index {
     this.controller.changeIndex(index);
   }
 
-  // createBottomTabBarStyle 使用媒体资源图标，并保留底部导航的沉浸光感样式。
+  // createBottomTabBarStyle 使用主题图标和主题颜色，不改变底部导航切换逻辑。
   createBottomTabBarStyle(item: MenuItem): BottomTabBarStyle {
-    return new BottomTabBarStyle(item.icon, item.label)
+    return new BottomTabBarStyle(this.getThemeNavIconSource(item), item.label)
       .labelStyle({
-        selectedColor: AppTheme.colors.primaryOrange,
-        unselectedColor: AppTheme.colors.secondaryText,
+        selectedColor: AppTheme.currentTheme.navSelectedColor,
+        unselectedColor: AppTheme.currentTheme.navUnselectedColor,
         maxLines: 1
       });
+  }
+
+  // getThemeNavIconSource 根据当前选中状态读取主题导航图标，空值自动回退粉色小熊资源。
+  getThemeNavIconSource(item: MenuItem): ResourceStr {
+    let selected = this.selectedIndex === item.index;
+    let theme = AppTheme.currentTheme;
+    if (item.index === 0) {
+      return AppTheme.getImageSource(selected ? theme.navHomeSelectedIcon : theme.navHomeIcon,
+        selected ? AppTheme.cutePinkTheme.navHomeSelectedIcon : AppTheme.cutePinkTheme.navHomeIcon);
+    }
+    if (item.index === 1) {
+      return AppTheme.getImageSource(selected ? theme.navBillSelectedIcon : theme.navBillIcon,
+        selected ? AppTheme.cutePinkTheme.navBillSelectedIcon : AppTheme.cutePinkTheme.navBillIcon);
+    }
+    if (item.index === 2) {
+      return AppTheme.getImageSource(selected ? theme.navAddSelectedIcon : theme.navAddIcon,
+        selected ? AppTheme.cutePinkTheme.navAddSelectedIcon : AppTheme.cutePinkTheme.navAddIcon);
+    }
+    if (item.index === 3) {
+      return AppTheme.getImageSource(selected ? theme.navStatsSelectedIcon : theme.navStatsIcon,
+        selected ? AppTheme.cutePinkTheme.navStatsSelectedIcon : AppTheme.cutePinkTheme.navStatsIcon);
+    }
+    return AppTheme.getImageSource(selected ? theme.navMineSelectedIcon : theme.navMineIcon,
+      selected ? AppTheme.cutePinkTheme.navMineSelectedIcon : AppTheme.cutePinkTheme.navMineIcon);
   }
 
   // onBackPress 统一处理底部页内部返回，只有最外层首页才交给系统退出。
@@ -389,6 +418,7 @@ struct Index {
       .vertical(false)
       .scrollable(false)
       .barPosition(BarPosition.End)
+      .barBackgroundColor(AppTheme.currentTheme.navBackgroundColor)
       .barFloatingStyle({
         barBottomMargin: 28,
         systemMaterialEffect: {
@@ -412,29 +442,29 @@ struct Index {
 }
 
 interface MenuItem {
-  icon: Resource;
+  index: number;
   label: string;
 };
 
 const MENU_CONFIG: MenuItem[] = [
   {
-    icon: $r('app.media.nav_home'),
+    index: 0,
     label: '首页'
   },
   {
-    icon: $r('app.media.nav_bill'),
+    index: 1,
     label: '账单'
   },
   {
-    icon: $r('app.media.nav_record'),
+    index: 2,
     label: '记账'
   },
   {
-    icon: $r('app.media.nav_stats'),
+    index: 3,
     label: '统计'
   },
   {
-    icon: $r('app.media.nav_mine'),
+    index: 4,
     label: '我的'
   }
 ];

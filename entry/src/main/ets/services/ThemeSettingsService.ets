@@ -13,6 +13,7 @@ export class ThemeSettingsService {
     let settings: ThemeSettings = {
       hideHomeAmounts: false,
       primaryColor: AppTheme.defaultPrimaryColor,
+      selectedThemeId: AppTheme.cutePinkThemeId,
       updatedAt: ''
     };
     return settings;
@@ -42,10 +43,15 @@ export class ThemeSettingsService {
 
   // normalizeSettings 清理旧版本缺失字段。
   private static normalizeSettings(settings: ThemeSettings): ThemeSettings {
+    if (settings === undefined || settings === null) {
+      return ThemeSettingsService.createDefaultSettings();
+    }
     let normalized: ThemeSettings = {
       hideHomeAmounts: settings.hideHomeAmounts === true,
       primaryColor: AppTheme.normalizePrimaryColor(settings.primaryColor),
-      updatedAt: settings.updatedAt
+      selectedThemeId: typeof settings.selectedThemeId === 'string' && settings.selectedThemeId.length > 0 ?
+        settings.selectedThemeId : AppTheme.cutePinkThemeId,
+      updatedAt: typeof settings.updatedAt === 'string' ? settings.updatedAt : ''
     };
     return normalized;
   }

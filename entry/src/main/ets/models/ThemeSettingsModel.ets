@@ -2,5 +2,6 @@
 export interface ThemeSettings {
   hideHomeAmounts: boolean;
   primaryColor: string;
+  selectedThemeId: string;
   updatedAt: string;
 }

@@ -114,6 +114,14 @@ export struct HomePage {
     return AppTheme.colors.normalText;
   }
 
+  // getHomeCardBackgroundColor 首页普通卡片使用主题色，内置粉色主题保留原半透明白底效果。
+  getHomeCardBackgroundColor(): string {
+    if (AppTheme.currentTheme.themeId === AppTheme.cutePinkThemeId) {
+      return '#B3FFFFFF';
+    }
+    return AppTheme.currentTheme.cardBackgroundColor;
+  }
+
   // getTodayDateText 返回首页顶部当前日期文案。
   getTodayDateText(): string {
     let now = new Date();
@@ -179,7 +187,7 @@ export struct HomePage {
 
   build() {
     Stack() {
-      Image($r('app.media.cute_bg_5'))
+      Image(AppTheme.getImageSource(AppTheme.currentTheme.pageBackgroundImage, AppTheme.cutePinkTheme.pageBackgroundImage))
         .width('100%')
         .height('100%')
         .objectFit(ImageFit.Cover)
@@ -205,7 +213,7 @@ export struct HomePage {
           .margin({ bottom: 0 });
 
           Stack() {
-            Image($r('app.media.cute_bg_1'))
+            Image(AppTheme.getImageSource(AppTheme.currentTheme.cardBackgroundImage, AppTheme.cutePinkTheme.cardBackgroundImage))
               .width('100%')
               .height('100%')
               .objectFit(ImageFit.Cover)
@@ -449,7 +457,7 @@ export struct HomePage {
           }
           .width('100%')
           .padding(16)
-          .backgroundColor('#B3FFFFFF')
+          .backgroundColor(this.getHomeCardBackgroundColor())
           .borderRadius(AppTheme.radius.card)
           .border({ width: 1, color: AppTheme.colors.cardBorder })
           .shadow({
@@ -498,7 +506,7 @@ export struct HomePage {
           }
           .width('100%')
           .padding(12)
-          .backgroundColor('#B3FFFFFF')
+          .backgroundColor(this.getHomeCardBackgroundColor())
           .borderRadius(AppTheme.radius.card)
           .border({ width: 1, color: AppTheme.colors.cardBorder })
           .shadow({
