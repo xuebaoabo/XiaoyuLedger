@@ -1,0 +1,787 @@
+[-I][TraceDataDB][69]: Can now use sqlite on multiple threads, using the same connection
+[-E][GetConfigFile][217]: Open config file failed!Please make sure that config/config.json exists.
+[-I][ParseTraceDataItem][245]: parser Thread:1/4 start working ...
+
+[-I][ParseTraceDataItem][245]: parser Thread:2/4 start working ...
+
+[-I][ParseTraceDataItem][245]: parser Thread:3/4 start working ...
+
+[-I][ParseTraceDataItem][245]: parser Thread:4/4 start working ...
+
+LoadingFile:	1.05 MBLoadingFile:	2.10 MBLoadingFile:	3.15 MBLoadingFile:	4.19 MBLoadingFile:	5.24 MBLoadingFile:	6.29 MBLoadingFile:	7.34 MBLoadingFile:	8.39 MBLoadingFile:	9.44 MBLoadingFile:	10.49 MBLoadingFile:	11.53 MBLoadingFile:	12.58 MBLoadingFile:	13.63 MBLoadingFile:	14.68 MBLoadingFile:	15.73 MBLoadingFile:	16.78 MBLoadingFile:	17.83 MBLoadingFile:	18.87 MBLoadingFile:	19.92 MBLoadingFile:	20.97 MBLoadingFile:	22.02 MBLoadingFile:	23.07 MBLoadingFile:	24.12 MBLoadingFile:	25.17 MBLoadingFile:	26.21 MBLoadingFile:	27.26 MBLoadingFile:	28.31 MBLoadingFile:	29.36 MBLoadingFile:	30.41 MBLoadingFile:	31.46 MBLoadingFile:	32.51 MBLoadingFile:	33.55 MBLoadingFile:	34.60 MBLoadingFile:	35.65 MBLoadingFile:	36.70 MBLoadingFile:	37.75 MBLoadingFile:	38.80 MBLoadingFile:	39.85 MBLoadingFile:	40.89 MBLoadingFile:	41.94 MBLoadingFile:	42.99 MBLoadingFile:	44.04 MBLoadingFile:	45.09 MBLoadingFile:	46.14 MBLoadingFile:	47.19 MBLoadingFile:	48.23 MBLoadingFile:	49.28 MBLoadingFile:	50.33 MBLoadingFile:	51.38 MBLoadingFile:	52.43 MBLoadingFile:	53.48 MBLoadingFile:	54.53 MBLoadingFile:	55.57 MBLoadingFile:	56.62 MBLoadingFile:	57.67 MBLoadingFile:	58.72 MBLoadingFile:	59.77 MBLoadingFile:	60.82 MBLoadingFile:	61.87 MBLoadingFile:	62.91 MBLoadingFile:	63.96 MBLoadingFile:	65.01 MBLoadingFile:	66.06 MBLoadingFile:	67.11 MBLoadingFile:	68.16 MBLoadingFile:	69.21 MBLoadingFile:	70.25 MBLoadingFile:	71.30 MBLoadingFile:	72.35 MBLoadingFile:	73.40 MBLoadingFile:	74.45 MBLoadingFile:	75.50 MBLoadingFile:	76.55 MBLoadingFile:	77.59 MBLoadingFile:	78.64 MBLoadingFile:	79.69 MBLoadingFile:	80.74 MBLoadingFile:	81.79 MBLoadingFile:	82.84 MBLoadingFile:	83.89 MBLoadingFile:	84.93 MBLoadingFile:	85.98 MBLoadingFile:	87.03 MBLoadingFile:	88.08 MBLoadingFile:	89.13 MBLoadingFile:	90.18 MBLoadingFile:	91.23 MBLoadingFile:	92.27 MBLoadingFile:	93.32 MBLoadingFile:	94.37 MBLoadingFile:	95.42 MBLoadingFile:	96.47 MBLoadingFile:	97.52 MBLoadingFile:	98.57 MBLoadingFile:	99.61 MBLoadingFile:	100.66 MBLoadingFile:	101.71 MBLoadingFile:	102.76 MBLoadingFile:	103.81 MBLoadingFile:	104.86 MBLoadingFile:	105.91 MBLoadingFile:	106.95 MBLoadingFile:	108.00 MBLoadingFile:	109.05 MBLoadingFile:	110.10 MBLoadingFile:	111.15 MBLoadingFile:	112.20 MBLoadingFile:	113.25 MBLoadingFile:	114.29 MBLoadingFile:	115.34 MBLoadingFile:	116.39 MBLoadingFile:	117.44 MBLoadingFile:	118.49 MBLoadingFile:	119.54 MBLoadingFile:	120.59 MBLoadingFile:	121.63 MBLoadingFile:	122.68 MBLoadingFile:	123.73 MBLoadingFile:	124.78 MBLoadingFile:	125.83 MBLoadingFile:	126.88 MBLoadingFile:	127.93 MBLoadingFile:	128.97 MBLoadingFile:	130.02 MBLoadingFile:	131.07 MBLoadingFile:	132.12 MBLoadingFile:	133.17 MBLoadingFile:	134.22 MBLoadingFile:	135.27 MBLoadingFile:	136.31 MBLoadingFile:	137.36 MBLoadingFile:	138.41 MBLoadingFile:	139.46 MBLoadingFile:	140.51 MBLoadingFile:	141.56 MBLoadingFile:	142.61 MBLoadingFile:	143.65 MBLoadingFile:	144.70 MBLoadingFile:	145.75 MBLoadingFile:	146.80 MBLoadingFile:	147.85 MBLoadingFile:	148.90 MBLoadingFile:	149.95 MBLoadingFile:	150.99 MBLoadingFile:	152.04 MBLoadingFile:	153.09 MBLoadingFile:	154.14 MBLoadingFile:	155.19 MBLoadingFile:	156.24 MBLoadingFile:	157.29 MBLoadingFile:	158.33 MBLoadingFile:	159.38 MBLoadingFile:	160.43 MBLoadingFile:	161.48 MBLoadingFile:	162.53 MBLoadingFile:	163.58 MBLoadingFile:	164.63 MBLoadingFile:	165.68 MBLoadingFile:	166.72 MBLoadingFile:	167.77 MBLoadingFile:	168.82 MBLoadingFile:	169.87 MBLoadingFile:	170.92 MBLoadingFile:	171.97 MBLoadingFile:	173.02 MBLoadingFile:	174.06 MBLoadingFile:	175.11 MBLoadingFile:	176.16 MBLoadingFile:	177.21 MBLoadingFile:	178.26 MBLoadingFile:	179.31 MBLoadingFile:	180.36 MBLoadingFile:	181.40 MBLoadingFile:	182.45 MBLoadingFile:	183.50 MBLoadingFile:	184.55 MBLoadingFile:	185.60 MBLoadingFile:	186.65 MBLoadingFile:	187.70 MBLoadingFile:	188.74 MBLoadingFile:	189.79 MBLoadingFile:	190.84 MBLoadingFile:	191.89 MBLoadingFile:	192.94 MBLoadingFile:	193.99 MBLoadingFile:	195.04 MBLoadingFile:	196.08 MBLoadingFile:	197.13 MBLoadingFile:	198.18 MBLoadingFile:	199.23 MBLoadingFile:	200.28 MBLoadingFile:	201.33 MBLoadingFile:	202.38 MBLoadingFile:	203.42 MBLoadingFile:	204.47 MBLoadingFile:	205.52 MBLoadingFile:	206.57 MBLoadingFile:	207.62 MBLoadingFile:	208.67 MBLoadingFile:	209.72 MBLoadingFile:	210.76 MBLoadingFile:	211.81 MBLoadingFile:	212.86 MBLoadingFile:	213.91 MBLoadingFile:	214.96 MBLoadingFile:	216.01 MBLoadingFile:	217.06 MBLoadingFile:	218.10 MBLoadingFile:	219.15 MBLoadingFile:	220.20 MBLoadingFile:	221.25 MBLoadingFile:	222.30 MBLoadingFile:	223.35 MBLoadingFile:	224.40 MBLoadingFile:	225.44 MBLoadingFile:	226.49 MBLoadingFile:	227.54 MBLoadingFile:	228.59 MBLoadingFile:	229.64 MBLoadingFile:	230.69 MBLoadingFile:	231.74 MBLoadingFile:	232.78 MBLoadingFile:	233.83 MBLoadingFile:	234.88 MBLoadingFile:	235.93 MBLoadingFile:	236.98 MBLoadingFile:	238.03 MBLoadingFile:	239.08 MBLoadingFile:	240.12 MBLoadingFile:	241.17 MBLoadingFile:	242.22 MBLoadingFile:	243.27 MBLoadingFile:	244.32 MBLoadingFile:	245.37 MBLoadingFile:	246.42 MBLoadingFile:	247.46 MBLoadingFile:	248.51 MBLoadingFile:	249.56 MBLoadingFile:	250.61 MBLoadingFile:	251.66 MBLoadingFile:	252.71 MBLoadingFile:	253.76 MBLoadingFile:	254.80 MBLoadingFile:	255.85 MBLoadingFile:	256.90 MBLoadingFile:	257.95 MBLoadingFile:	259.00 MBLoadingFile:	260.05 MBLoadingFile:	261.10 MBLoadingFile:	262.14 MBLoadingFile:	263.19 MBLoadingFile:	264.24 MBLoadingFile:	265.29 MBLoadingFile:	266.34 MBLoadingFile:	267.39 MBLoadingFile:	268.44 MBLoadingFile:	269.48 MBLoadingFile:	270.53 MBLoadingFile:	271.58 MBLoadingFile:	272.63 MBLoadingFile:	273.68 MBLoadingFile:	274.73 MBLoadingFile:	275.78 MBLoadingFile:	276.82 MBLoadingFile:	277.87 MBLoadingFile:	278.92 MBLoadingFile:	279.97 MBLoadingFile:	281.02 MBLoadingFile:	282.07 MBLoadingFile:	283.12 MBLoadingFile:	284.16 MBLoadingFile:	285.21 MBLoadingFile:	286.26 MB[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-W][EndVsyncEvent][231]: EndVsyncEvent find for itid:316 ts:544526390845000 failed
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-W][BeginRSTransactionData][166]: No matching frame found,frameNum is:1043041
+[-W][BeginRSTransactionData][166]: No matching frame found,frameNum is:1043042
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-W][EndVsyncEvent][231]: EndVsyncEvent find for itid:2023 ts:544531639829000 failed
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-W][EndVsyncEvent][231]: EndVsyncEvent find for itid:2023 ts:544531640655000 failed
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+LoadingFile:	287.31 MBLoadingFile:	288.36 MBLoadingFile:	289.41 MBLoadingFile:	290.46 MBLoadingFile:	291.50 MBLoadingFile:	292.55 MBLoadingFile:	293.60 MBLoadingFile:	294.65 MBLoadingFile:	295.70 MBLoadingFile:	296.75 MBLoadingFile:	297.80 MBLoadingFile:	298.84 MBLoadingFile:	299.89 MBLoadingFile:	300.94 MBLoadingFile:	301.99 MBLoadingFile:	303.04 MBLoadingFile:	304.09 MBLoadingFile:	305.14 MBLoadingFile:	306.18 MBLoadingFile:	307.23 MBLoadingFile:	308.28 MBLoadingFile:	309.33 MBLoadingFile:	310.38 MBLoadingFile:	311.43 MBLoadingFile:	312.48 MBLoadingFile:	313.52 MBLoadingFile:	314.57 MBLoadingFile:	315.62 MBLoadingFile:	316.67 MBLoadingFile:	317.72 MBLoadingFile:	318.77 MBLoadingFile:	319.82 MBLoadingFile:	320.86 MBLoadingFile:	321.91 MBLoadingFile:	322.96 MBLoadingFile:	324.01 MBLoadingFile:	325.06 MBLoadingFile:	326.11 MBLoadingFile:	327.16 MBLoadingFile:	328.20 MBLoadingFile:	329.25 MBLoadingFile:	330.30 MBLoadingFile:	331.35 MBLoadingFile:	332.40 MBLoadingFile:	333.45 MBLoadingFile:	334.50 MBLoadingFile:	335.54 MBLoadingFile:	336.59 MBLoadingFile:	337.64 MBLoadingFile:	338.69 MBLoadingFile:	339.74 MBLoadingFile:	340.79 MBLoadingFile:	341.84 MBLoadingFile:	342.88 MBLoadingFile:	343.93 MBLoadingFile:	344.98 MBLoadingFile:	346.03 MBLoadingFile:	347.08 MBLoadingFile:	348.13 MBLoadingFile:	349.18 MBLoadingFile:	350.22 MBLoadingFile:	351.27 MBLoadingFile:	352.32 MBLoadingFile:	353.37 MBLoadingFile:	354.42 MBLoadingFile:	355.47 MBLoadingFile:	355.71 MB[-I][GetNextSegment][266]: exiting parser, parserThread Count:3
+
+[-I][GetNextSegment][266]: exiting parser, parserThread Count:2
+
+[-I][GetNextSegment][266]: exiting parser, parserThread Count:1
+
+[-I][GetNextSegment][266]: exiting parser, parserThread Count:0
+
+[-I][FilterData][390]: exiting FilterThread Thread
+
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-W][BeginRSTransactionData][166]: No matching frame found,frameNum is:1043119
+[-W][BeginRSTransactionData][166]: No matching frame found,frameNum is:1043120
+[-W][BeginRSTransactionData][166]: No matching frame found,frameNum is:1043121
+[-W][BeginRSTransactionData][166]: No matching frame found,frameNum is:1043122
+[-W][BeginRSTransactionData][166]: No matching frame found,frameNum is:1043123
+[-W][BeginRSTransactionData][166]: No matching frame found,frameNum is:1043124
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-W][BeginRSTransactionData][166]: No matching frame found,frameNum is:18
+[-W][BeginRSTransactionData][166]: No matching frame found,frameNum is:19
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-W][BeginRSTransactionData][166]: No matching frame found,frameNum is:20
+[-W][BeginRSTransactionData][166]: No matching frame found,frameNum is:21
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-W][BeginRSTransactionData][166]: No matching frame found,frameNum is:1043149
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-W][BeginRSTransactionData][166]: No matching frame found,frameNum is:1043164
+[-W][BeginRSTransactionData][166]: No matching frame found,frameNum is:1043165
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-W][EndVsyncEvent][231]: EndVsyncEvent find for itid:2038 ts:544541100973000 failed
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-W][EndVsyncEvent][231]: EndVsyncEvent find for itid:2038 ts:544541101597000 failed
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+[-I][BeginParallelTraceEvent][75]: Only deal with the events which are not on main thread.
+
+ParserDuration:	11639 ms
+ParserSpeed:	30.56 MB/s
+ExportDuration:	3563 ms
+ExportSpeed:	99.83 MB/s

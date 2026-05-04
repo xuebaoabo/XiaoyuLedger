@@ -424,57 +424,52 @@ interface MenuItem {
 const MENU_CONFIG: MenuItem[] = [
   {
     symbolGlyph: new SymbolGlyphModifier($r('sys.symbol.house_fill')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
-      .fontColor([$r('sys.color.ohos_id_color_bottom_tab_icon_off'),
-        $r('sys.color.ohos_id_color_bottom_tab_icon_auxcolor_off02')]),
+      .fontColor([AppTheme.colors.secondaryText, AppTheme.colors.lightOrangeBackground]),
     symbolGlyph1: new SymbolGlyphModifier($r('sys.symbol.house_fill')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
-      .fontColor([$r('sys.color.ohos_id_color_activated'), $r('sys.color.ohos_id_color_primary_contrary')]),
+      .fontColor([AppTheme.colors.primaryOrange, AppTheme.colors.whiteText]),
     label: '首页',
     defaultBgColor: Color.Transparent,
-    hoverBgColor: $r('sys.color.ohos_id_color_hover'),
-    pressBgColor: $r('sys.color.ohos_id_color_click_effect')
+    hoverBgColor: AppTheme.colors.lightOrangeBackground,
+    pressBgColor: '#33FF8FB1'
   },
   {
     symbolGlyph: new SymbolGlyphModifier($r('sys.symbol.list_square_bill')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
-      .fontColor([$r('sys.color.ohos_id_color_bottom_tab_icon_off'),
-        $r('sys.color.ohos_id_color_bottom_tab_icon_auxcolor_off02')]),
+      .fontColor([AppTheme.colors.secondaryText, AppTheme.colors.lightOrangeBackground]),
     symbolGlyph1: new SymbolGlyphModifier($r('sys.symbol.list_square_bill')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
-      .fontColor([$r('sys.color.ohos_id_color_activated'), $r('sys.color.ohos_id_color_primary_contrary')]),
+      .fontColor([AppTheme.colors.primaryOrange, AppTheme.colors.whiteText]),
     label: '账单',
     defaultBgColor: Color.Transparent,
-    hoverBgColor: $r('sys.color.ohos_id_color_hover'),
-    pressBgColor: $r('sys.color.ohos_id_color_click_effect')
+    hoverBgColor: AppTheme.colors.lightOrangeBackground,
+    pressBgColor: '#33FF8FB1'
   },
   {
     symbolGlyph: new SymbolGlyphModifier($r('sys.symbol.plus')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
-      .fontColor([$r('sys.color.ohos_id_color_bottom_tab_icon_off'),
-        $r('sys.color.ohos_id_color_bottom_tab_icon_auxcolor_off02')]),
+      .fontColor([AppTheme.colors.secondaryText, AppTheme.colors.lightOrangeBackground]),
     symbolGlyph1: new SymbolGlyphModifier($r('sys.symbol.plus')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
-      .fontColor([$r('sys.color.ohos_id_color_activated'), $r('sys.color.ohos_id_color_primary_contrary')]),
+      .fontColor([AppTheme.colors.primaryOrange, AppTheme.colors.whiteText]),
     label: '记账',
     defaultBgColor: Color.Transparent,
-    hoverBgColor: $r('sys.color.ohos_id_color_hover'),
-    pressBgColor: $r('sys.color.ohos_id_color_click_effect')
+    hoverBgColor: AppTheme.colors.lightOrangeBackground,
+    pressBgColor: '#33FF8FB1'
   },
   {
     symbolGlyph: new SymbolGlyphModifier($r('sys.symbol.list_bullet')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
-      .fontColor([$r('sys.color.ohos_id_color_bottom_tab_icon_off'),
-        $r('sys.color.ohos_id_color_bottom_tab_icon_auxcolor_off02')]),
+      .fontColor([AppTheme.colors.secondaryText, AppTheme.colors.lightOrangeBackground]),
     symbolGlyph1: new SymbolGlyphModifier($r('sys.symbol.list_bullet')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
-      .fontColor([$r('sys.color.ohos_id_color_activated'), $r('sys.color.ohos_id_color_primary_contrary')]),
+      .fontColor([AppTheme.colors.primaryOrange, AppTheme.colors.whiteText]),
     label: '统计',
     defaultBgColor: Color.Transparent,
-    hoverBgColor: $r('sys.color.ohos_id_color_hover'),
-    pressBgColor: $r('sys.color.ohos_id_color_click_effect')
+    hoverBgColor: AppTheme.colors.lightOrangeBackground,
+    pressBgColor: '#33FF8FB1'
   },
   {
     symbolGlyph: new SymbolGlyphModifier($r('sys.symbol.person_crop_circle_fill_1')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
-      .fontColor([$r('sys.color.ohos_id_color_bottom_tab_icon_off'),
-        $r('sys.color.ohos_id_color_bottom_tab_icon_auxcolor_off02')]),
+      .fontColor([AppTheme.colors.secondaryText, AppTheme.colors.lightOrangeBackground]),
     symbolGlyph1: new SymbolGlyphModifier($r('sys.symbol.person_crop_circle_fill_1')).renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
-      .fontColor([$r('sys.color.ohos_id_color_activated'), $r('sys.color.ohos_id_color_primary_contrary')]),
+      .fontColor([AppTheme.colors.primaryOrange, AppTheme.colors.whiteText]),
     label: '我的',
     defaultBgColor: Color.Transparent,
-    hoverBgColor: $r('sys.color.ohos_id_color_hover'),
-    pressBgColor: $r('sys.color.ohos_id_color_click_effect')
+    hoverBgColor: AppTheme.colors.lightOrangeBackground,
+    pressBgColor: '#33FF8FB1'
   }
 ];

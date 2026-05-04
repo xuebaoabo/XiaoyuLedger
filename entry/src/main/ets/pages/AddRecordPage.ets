@@ -391,15 +391,12 @@ export struct AddRecordPage {
   @Builder
   templateChip(template: RecordTemplateModel) {
     Row() {
-      Text(template.categoryIcon)
-        .fontSize(14)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(AppTheme.colors.titleText)
-        .textAlign(TextAlign.Center)
-        .width(34)
-        .height(34)
-        .borderRadius(17)
-        .backgroundColor(template.categoryColor);
+      CategoryIcon({
+        icon: template.categoryIcon,
+        name: '',
+        color: template.categoryColor,
+        iconSize: 34
+      })
       Column() {
         Text(template.name)
           .fontSize(14)
@@ -423,7 +420,8 @@ export struct AddRecordPage {
     .width('100%')
     .padding({ left: 12, right: 12, top: 10, bottom: 10 })
     .backgroundColor(AppTheme.colors.cardBackground)
-    .borderRadius(14)
+    .borderRadius(18)
+    .border({ width: 1, color: AppTheme.colors.cardBorder })
     .margin({ bottom: 8 })
     .onClick(() => this.applyTemplate(template));
   }
@@ -446,6 +444,7 @@ export struct AddRecordPage {
     .padding(14)
     .backgroundColor(AppTheme.colors.lightOrangeBackground)
     .borderRadius(AppTheme.radius.card)
+    .border({ width: 1, color: AppTheme.colors.cardBorder })
     .margin({ bottom: 16 })
   }
 
@@ -498,7 +497,8 @@ export struct AddRecordPage {
     .padding(14)
     .backgroundColor(AppTheme.colors.cardBackground)
     .borderRadius(AppTheme.radius.card)
-    .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+    .border({ width: 1, color: AppTheme.colors.cardBorder })
+    .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
     .margin({ bottom: 16 })
   }
 
@@ -630,7 +630,7 @@ export struct AddRecordPage {
       Row() {
         Text('‹')
           .fontSize(30)
-          .fontColor(AppTheme.colors.titleText)
+          .fontColor(AppTheme.colors.primaryOrange)
           .width(40)
           .height(40)
           .textAlign(TextAlign.Center)
@@ -656,7 +656,8 @@ export struct AddRecordPage {
       .padding(4)
       .backgroundColor(AppTheme.colors.cardBackground)
       .borderRadius(22)
-      .shadow({ radius: 8, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 3 })
+      .border({ width: 1, color: AppTheme.colors.cardBorder })
+      .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 3 })
       .margin({ bottom: 16 });
 
       Scroll() {
@@ -695,7 +696,8 @@ export struct AddRecordPage {
           .padding(18)
           .backgroundColor(AppTheme.colors.cardBackground)
           .borderRadius(AppTheme.radius.card)
-          .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+          .border({ width: 1, color: AppTheme.colors.cardBorder })
+          .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
           .margin({ bottom: 16 });
 
           Text('选择分类')
@@ -734,7 +736,8 @@ export struct AddRecordPage {
           .padding({ top: 12, bottom: 12 })
           .backgroundColor(AppTheme.colors.cardBackground)
           .borderRadius(AppTheme.radius.card)
-          .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+          .border({ width: 1, color: AppTheme.colors.cardBorder })
+          .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
           .margin({ bottom: 16 });
 
           if (this.getEnabledTags().length > 0) {
@@ -795,7 +798,8 @@ export struct AddRecordPage {
           .padding({ left: 16, right: 16 })
           .backgroundColor(AppTheme.colors.cardBackground)
           .borderRadius(AppTheme.radius.card)
-          .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+          .border({ width: 1, color: AppTheme.colors.cardBorder })
+          .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
           .margin({ bottom: 16 });
 
           Text('常用账户')
@@ -813,7 +817,8 @@ export struct AddRecordPage {
           .padding(12)
           .backgroundColor(AppTheme.colors.cardBackground)
           .borderRadius(AppTheme.radius.card)
-          .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+          .border({ width: 1, color: AppTheme.colors.cardBorder })
+          .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
           .margin({ bottom: 18 });
 
           // 操作按钮随表单内容滚动，避免固定悬停在底部导航栏上方。

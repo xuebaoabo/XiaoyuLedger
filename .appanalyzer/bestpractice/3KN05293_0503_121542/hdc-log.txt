@@ -1,0 +1,7 @@
+pid:15060
+CallStackUtil start pid:15060
+CallStackUtil prepare:
+create control hiperf sampling success.
+CallStackUtil beginStack:start sampling success.
+CallStackUtil finishStack:stop sampling success.
+pid:15060

@@ -1,0 +1,840 @@
+Ôr@Ÿªassertions¤code´customTransformCache¬dependencies¢id¤meta±moduleSideEffects¬originalCode±originalSourcemap«resolvedIds®sourcemapChainµsyntheticNamedExportsµtransformDependencies®transformFiles¨cacheAstÔrAÚ80import buffer from "@ohos.buffer";
+import preferences from "@ohos.data.preferences";
+import hilog from "@ohos.hilog";
+import auth from '@hw-agconnect/auth';
+import { MockData } from '../mock/MockData';
+// CloudAccountService è´Ÿè´£ä¿å­˜ AGC è®¤è¯æœåŠ¡ç™»å½•çŠ¶æ€ã€‚
+export class CloudAccountService {
+    // initAuth ä½¿ç”¨ rawfile ä¸­çš„ AGC é…ç½®åˆå§‹åŒ–è®¤è¯ SDKã€‚
+    static initAuth(context) {
+        if (CloudAccountService.authInitialized) {
+            return;
+        }
+        try {
+            let file = context.resourceManager.getRawFileContentSync('agconnect-services.json');
+            let json = buffer.from(file.buffer).toString();
+            if (json.trim().length === 0) {
+                throw new Error('agconnect-services.json å†…å®¹ä¸ºç©º');
+            }
+            auth.init(context, json);
+            CloudAccountService.applyLocalAuthCredential(context, json);
+            CloudAccountService.authInitialized = true;
+        }
+        catch (error) {
+            throw new Error('AGC Auth åˆå§‹åŒ–å¤±è´¥ï¼šç¼ºå°‘æˆ–æ— æ³•è¯»å– entry/src/main/resources/rawfile/agconnect-services.json');
+        }
+    }
+    // loadUser è¯»å–å½“å‰ç™»å½•è´¦å·ï¼Œæ²¡æœ‰ç™»å½•æ—¶è¿”å› nullã€‚
+    static async loadUser(context) {
+        let store = await preferences.getPreferences(context, CloudAccountService.storeName);
+        let savedValue = await store.get(CloudAccountService.userKey, '');
+        if (typeof savedValue === 'string' && savedValue.length > 0) {
+            try {
+                let savedUser = CloudAccountService.normalizeUser(JSON.parse(savedValue));
+                if (savedUser.provider !== CloudAccountService.providerHuawei) {
+                    return savedUser;
+                }
+                let currentProfile = await CloudAccountService.tryLoadCurrentUserProfile();
+                if (currentProfile !== null) {
+                    await CloudAccountService.saveUser(context, currentProfile);
+                    return currentProfile;
+                }
+                if (savedUser.userId.length > 0) {
+                    return savedUser;
+                }
+            }
+            catch (error) {
+                await CloudAccountService.clearSavedUser(context);
+            }
+        }
+        let currentProfile = await CloudAccountService.tryLoadCurrentUserProfile();
+        if (currentProfile !== null) {
+            await CloudAccountService.saveUser(context, currentProfile);
+            return currentProfile;
+        }
+        return null;
+    }
+    // loadAuthToken è¯»å– AGC å½“å‰ç”¨æˆ· tokenï¼Œç”¨äºç¡®è®¤äº‘ç«¯ç™»å½•çŠ¶æ€ã€‚
+    static async loadAuthToken(context) {
+        try {
+            CloudAccountService.initAuth(context);
+            let currentUser = await auth.getCurrentUser();
+            if (currentUser === null) {
+                return '';
+            }
+            let token = await currentUser.getToken(false);
+            return CloudAccountService.safeText(token.getString());
+        }
+        catch (error) {
+            return '';
+        }
+    }
+    // signInWithLocalTrial åˆ›å»ºæœ¬æœºè¯•ç”¨è´¦å·ï¼Œç”¨äºå…ˆæ‰“é€š UI å’ŒåŒæ­¥å‡†å¤‡æµç¨‹ã€‚
+    static async signInWithLocalTrial(context) {
+        let nowText = CloudAccountService.getNowText();
+        let user = {
+            userId: 'local-trial-user',
+            displayName: 'æœ¬æœºç”¨æˆ·',
+            provider: CloudAccountService.providerLocalTrial,
+            openId: '',
+            unionId: '',
+            authToken: '',
+            avatarUrl: '',
+            loginAt: nowText
+        };
+        await CloudAccountService.saveUser(context, user);
+        return user;
+    }
+    // signInWithHuaweiAccount é€šè¿‡ AGC è®¤è¯æœåŠ¡è°ƒèµ·åä¸ºå¸å·ç™»å½•ã€‚
+    static async signInWithHuaweiAccount(context) {
+        CloudAccountService.initAuth(context);
+        CloudAccountService.checkAuthConfigFile(context);
+        let currentProfile = await CloudAccountService.tryLoadCurrentUserProfile();
+        if (currentProfile !== null) {
+            await CloudAccountService.saveUser(context, currentProfile);
+            return currentProfile;
+        }
+        let signInParam = CloudAccountService.createHuaweiSignInParam();
+        try {
+            let user = await CloudAccountService.signInWithParam(signInParam);
+            await CloudAccountService.saveUser(context, user);
+            return user;
+        }
+        catch (error) {
+            if (!CloudAccountService.isAlreadySignedInError(error)) {
+                throw error;
+            }
+            await CloudAccountService.signOut(context);
+            let retryUser = await CloudAccountService.signInWithParam(signInParam);
+            await CloudAccountService.saveUser(context, retryUser);
+            return retryUser;
+        }
+    }
+    // signOut æ¸…é™¤ AGC å’Œæœ¬åœ°ç™»å½•çŠ¶æ€ã€‚
+    static async signOut(context) {
+        try {
+            await auth.signOut();
+        }
+        catch (error) {
+        }
+        await CloudAccountService.clearSavedUser(context);
+    }
+    // tryLoadCurrentUserProfile å®‰å…¨è¯»å– AGC å½“å‰ç”¨æˆ·ï¼Œå¤±è´¥æ—¶ä¸å½±å“é¡µé¢åŠ è½½ã€‚
+    static async tryLoadCurrentUserProfile() {
+        try {
+            let currentUser = await auth.getCurrentUser();
+            if (currentUser !== null) {
+                return await CloudAccountService.createUserProfile(currentUser);
+            }
+        }
+        catch (error) {
+        }
+        return null;
+    }
+    // signInWithParam æ‰§è¡Œ AGC ç™»å½•ã€‚
+    static async signInWithParam(signInParam) {
+        let signInResult = await auth.signIn(signInParam);
+        let agcUser = signInResult.getUser();
+        return await CloudAccountService.createUserProfile(agcUser);
+    }
+    // applyLocalAuthCredential ä»é…ç½®æˆ–æœ¬åœ°ç§æœ‰ rawfile æ³¨å…¥ AGC Client Secretï¼Œä¸åœ¨ä»£ç ä¸­ç¡¬ç¼–ç ã€‚
+    static applyLocalAuthCredential(context, agcJson) {
+        let config = JSON.parse(agcJson);
+        let localCredential = CloudAccountService.loadLocalAuthCredential(context);
+        let clientId = CloudAccountService.safeText(localCredential.clientId);
+        if (clientId.length === 0) {
+            clientId = CloudAccountService.safeText(config.client.client_id);
+        }
+        if (clientId.length === 0) {
+            clientId = CloudAccountService.safeText(config.oauth_client.client_id);
+        }
+        if (clientId.length > 0) {
+            auth.setClientId(clientId);
+        }
+        let clientSecret = CloudAccountService.safeText(config.client.client_secret);
+        let secretSource = 'agconnect-services.json';
+        if (clientSecret.length === 0) {
+            clientSecret = CloudAccountService.safeText(localCredential.clientSecret);
+            secretSource = 'agconnect-auth-secret.json';
+        }
+        if (clientSecret.length > 0) {
+            auth.setClientSecret(clientSecret);
+        }
+        hilog.info(0x0000, 'XiaoyuLedger', 'AGC auth credential: clientIdLength=%{public}d, clientSecretLength=%{public}d, secretSource=%{public}s', clientId.length, clientSecret.length, clientSecret.length > 0 ? secretSource : 'empty');
+    }
+    // loadLocalAuthCredential è¯»å–æœ¬åœ°å¿½ç•¥æäº¤çš„ AGC Client ID å’Œ Client Secretã€‚
+    static loadLocalAuthCredential(context) {
+        try {
+            let file = context.resourceManager.getRawFileContentSync('agconnect-auth-secret.json');
+            let json = buffer.from(file.buffer).toString();
+            return JSON.parse(json);
+        }
+        catch (error) {
+            return {
+                clientId: '',
+                clientSecret: ''
+            };
+        }
+    }
+    // checkAuthConfigFile æ£€æŸ¥ AGC é…ç½®æ–‡ä»¶å…³é”®å­—æ®µï¼Œä¸è¾“å‡ºæ•æ„Ÿå†…å®¹ã€‚
+    static checkAuthConfigFile(context) {
+        try {
+            let file = context.resourceManager.getRawFileContentSync('agconnect-services.json');
+            let json = buffer.from(file.buffer).toString();
+            let config = JSON.parse(json);
+            let client = config.client;
+            let oauthClient = config.oauth_client;
+            let code = config.code;
+            let productId = CloudAccountService.safeText(client.product_id);
+            let packageName = CloudAccountService.safeText(client.package_name);
+            let clientId = CloudAccountService.safeText(oauthClient.client_id);
+            let codeCount = CloudAccountService.countAgcCodeFields(code);
+            hilog.info(0x0000, 'XiaoyuLedger', 'AGC auth config file: productId=%{public}s, packageName=%{public}s, clientId=%{public}s, codeCount=%{public}d', productId, packageName, clientId, codeCount);
+            if (productId.length === 0 || packageName.length === 0 || clientId.length === 0 || codeCount <= 0) {
+                throw new Error('AGC Auth é…ç½®æ–‡ä»¶å…³é”®å­—æ®µä¸å®Œæ•´');
+            }
+        }
+        catch (error) {
+            let message = CloudAccountService.getErrorMessage(error);
+            hilog.error(0x0000, 'XiaoyuLedger', 'AGC auth config file check failed: %{public}s', message);
+            throw new Error('AGC Auth é…ç½®æ–‡ä»¶æ£€æŸ¥å¤±è´¥ï¼š' + message);
+        }
+    }
+    // countAgcCodeFields ç»Ÿè®¡ AGC é…ç½®ä¸­çš„åŠ å¯†å‡­æ®å­—æ®µæ•°é‡ã€‚
+    static countAgcCodeFields(code) {
+        let count = 0;
+        if (CloudAccountService.safeText(code.code1).length > 0) {
+            count++;
+        }
+        if (CloudAccountService.safeText(code.code2).length > 0) {
+            count++;
+        }
+        if (CloudAccountService.safeText(code.code3).length > 0) {
+            count++;
+        }
+        if (CloudAccountService.safeText(code.code4).length > 0) {
+            count++;
+        }
+        return count;
+    }
+    // createHuaweiSignInParam åˆ›å»ºåä¸ºå¸å·ç™»å½•å‚æ•°ã€‚
+    static createHuaweiSignInParam() {
+        let credentialInfo = {
+            kind: 'hwid'
+        };
+        let signInParam = {
+            autoCreateUser: true,
+            credentialInfo: credentialInfo
+        };
+        return signInParam;
+    }
+    // createUserProfile å°† AGC å½“å‰ç”¨æˆ·è½¬æ¢ä¸ºé¡µé¢å’ŒåŒæ­¥æœåŠ¡ä½¿ç”¨çš„è´¦å·èµ„æ–™ã€‚
+    static async createUserProfile(agcUser) {
+        let tokenResult = await agcUser.getToken(false);
+        let uid = CloudAccountService.safeText(agcUser.getUid());
+        let displayName = CloudAccountService.safeText(agcUser.getDisplayName());
+        let user = {
+            userId: uid,
+            displayName: displayName.length > 0 ? displayName : 'åä¸ºç”¨æˆ·',
+            provider: CloudAccountService.providerHuawei,
+            openId: uid,
+            unionId: '',
+            authToken: CloudAccountService.safeText(tokenResult.getString()),
+            avatarUrl: CloudAccountService.safeText(agcUser.getPhotoUrl()),
+            loginAt: CloudAccountService.getNowText()
+        };
+        return user;
+    }
+    // saveUser ä¿å­˜ç™»å½•è´¦å·èµ„æ–™ã€‚
+    static async saveUser(context, user) {
+        let store = await preferences.getPreferences(context, CloudAccountService.storeName);
+        await store.put(CloudAccountService.userKey, JSON.stringify(CloudAccountService.normalizeUser(user)));
+        await store.flush();
+    }
+    // clearSavedUser åªæ¸…é™¤æœ¬åœ°ä¿å­˜çš„ç™»å½•èµ„æ–™ã€‚
+    static async clearSavedUser(context) {
+        let store = await preferences.getPreferences(context, CloudAccountService.storeName);
+        await store.put(CloudAccountService.userKey, '');
+        await store.flush();
+    }
+    // isAlreadySignedInError åˆ¤æ–­ AGC Auth æ˜¯å¦å› ä¸ºå·²æœ‰ç™»å½•ç”¨æˆ·è€Œæ‹’ç»é‡å¤ç™»å½•ã€‚
+    static isAlreadySignedInError(error) {
+        let message = CloudAccountService.safeText(error.message);
+        return message.indexOf('already sign in a user') >= 0;
+    }
+    // normalizeUser æ¸…ç†æ—§ç‰ˆæœ¬ç¼ºå¤±å­—æ®µã€‚
+    static normalizeUser(user) {
+        let displayName = CloudAccountService.safeText(user.displayName);
+        let provider = CloudAccountService.safeText(user.provider);
+        let normalized = {
+            userId: CloudAccountService.safeText(user.userId),
+            displayName: displayName.length > 0 ? displayName : 'æœªå‘½åç”¨æˆ·',
+            provider: provider.length > 0 ? provider : CloudAccountService.providerHuawei,
+            openId: CloudAccountService.safeText(user.openId),
+            unionId: CloudAccountService.safeText(user.unionId),
+            authToken: CloudAccountService.safeText(user.authToken),
+            avatarUrl: CloudAccountService.safeText(user.avatarUrl),
+            loginAt: CloudAccountService.safeText(user.loginAt)
+        };
+        return normalized;
+    }
+    // safeText å…¼å®¹ AGC SDK æˆ–æ—§æœ¬åœ°ç¼“å­˜è¿”å› undefined çš„å­—ç¬¦ä¸²å­—æ®µã€‚
+    static safeText(value) {
+        if (typeof value === 'string') {
+            return value;
+        }
+        return '';
+    }
+    // getErrorMessage æå– SDK å¼‚å¸¸æ¶ˆæ¯ï¼Œé¿å…æ—¥å¿—åªæ˜¾ç¤ºç©ºå¯¹è±¡ã€‚
+    static getErrorMessage(error) {
+        let err = error;
+        if (err.message !== undefined && err.message.length > 0) {
+            return err.message;
+        }
+        return JSON.stringify(error);
+    }
+    // getNowText è¿”å› yyyy-MM-dd HH:mm:ssã€‚
+    static getNowText() {
+        let date = new Date();
+        let dateText = MockData.formatDateValue(date.getFullYear(), date.getMonth() + 1, date.getDate());
+        let hours = date.getHours() < 10 ? '0' + date.getHours().toString() : date.getHours().toString();
+        let minutes = date.getMinutes() < 10 ? '0' + date.getMinutes().toString() : date.getMinutes().toString();
+        let seconds = date.getSeconds() < 10 ? '0' + date.getSeconds().toString() : date.getSeconds().toString();
+        return dateText + ' ' + hours + ':' + minutes + ':' + seconds;
+    }
+}
+CloudAccountService.storeName = 'xiaoyu_cloud_account_store';
+CloudAccountService.userKey = 'cloud_user_profile';
+CloudAccountService.authInitialized = false;
+CloudAccountService.providerHuawei = 'åä¸ºå¸å·';
+CloudAccountService.providerLocalTrial = 'æœ¬æœºè¯•ç”¨è´¦å·';
+//# sourceMappingURL=CloudAccountService.js.mapÂ•Ùf hvigor_ignore_C:_Program Files_Huawei_DevEco Studio_sdk_default_openharmony_ets_api_@ohos.buffer.d.tsÙp hvigor_ignore_C:_Program Files_Huawei_DevEco Studio_sdk_default_openharmony_ets_api_@ohos.data.preferences.d.tsÙe hvigor_ignore_C:_Program Files_Huawei_DevEco Studio_sdk_default_openharmony_ets_api_@ohos.hilog.d.ts²@hw-agconnect/authÙ?D:\HarmonyApp\XiaoyuLedger\entry\src\main\ets\mock\MockData.etsÙND:\HarmonyApp\XiaoyuLedger\entry\src\main\ets\services\CloudAccountService.etsÔrB›ªmoduleName±isLocalDependency¯isNodeEntryFile§pkgPath±belongProjectPath§pkgNameªpkgVersion±dependencyPkgInfo¯hostModulesInfo°belongModulePath¬shouldEmitJs¥entryÃÂÙ D:\HarmonyApp\XiaoyuLedger\entryºD:\HarmonyApp\XiaoyuLedger¥entry¥1.0.0Ô  ’ÔrC’²hostDependencyName®hostModuleName¿../services/CloudAccountService¥entryCµ./CloudAccountService¥entryÙ D:\HarmonyApp\XiaoyuLedger\entryÃÃÚ9import { common } from '@kit.AbilityKit';
+import { buffer } from '@kit.ArkTS';
+import { preferences } from '@kit.ArkData';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import auth, { AuthUser, HwIdCredentialInfo, SignInParam, SignInResult, TokenResult } from '@hw-agconnect/auth';
+import { CloudUserProfile } from '../models/CloudAccountModel';
+import { MockData } from '../mock/MockData';
+
+// CloudAccountService è´Ÿè´£ä¿å­˜ AGC è®¤è¯æœåŠ¡ç™»å½•çŠ¶æ€ã€‚
+export class CloudAccountService {
+  private static readonly storeName: string = 'xiaoyu_cloud_account_store';
+  private static readonly userKey: string = 'cloud_user_profile';
+  private static authInitialized: boolean = false;
+  static readonly providerHuawei: string = 'åä¸ºå¸å·';
+  static readonly providerLocalTrial: string = 'æœ¬æœºè¯•ç”¨è´¦å·';
+
+  // initAuth ä½¿ç”¨ rawfile ä¸­çš„ AGC é…ç½®åˆå§‹åŒ–è®¤è¯ SDKã€‚
+  static initAuth(context: common.Context): void {
+    if (CloudAccountService.authInitialized) {
+      return;
+    }
+
+    try {
+      let file = context.resourceManager.getRawFileContentSync('agconnect-services.json');
+      let json: string = buffer.from(file.buffer).toString();
+      if (json.trim().length === 0) {
+        throw new Error('agconnect-services.json å†…å®¹ä¸ºç©º');
+      }
+      auth.init(context, json);
+      CloudAccountService.applyLocalAuthCredential(context, json);
+      CloudAccountService.authInitialized = true;
+    } catch (error) {
+      throw new Error('AGC Auth åˆå§‹åŒ–å¤±è´¥ï¼šç¼ºå°‘æˆ–æ— æ³•è¯»å– entry/src/main/resources/rawfile/agconnect-services.json');
+    }
+  }
+
+  // loadUser è¯»å–å½“å‰ç™»å½•è´¦å·ï¼Œæ²¡æœ‰ç™»å½•æ—¶è¿”å› nullã€‚
+  static async loadUser(context: common.Context): Promise<CloudUserProfile | null> {
+    let store = await preferences.getPreferences(context, CloudAccountService.storeName);
+    let savedValue = await store.get(CloudAccountService.userKey, '');
+    if (typeof savedValue === 'string' && savedValue.length > 0) {
+      try {
+        let savedUser = CloudAccountService.normalizeUser(JSON.parse(savedValue) as CloudUserProfile);
+        if (savedUser.provider !== CloudAccountService.providerHuawei) {
+          return savedUser;
+        }
+        let currentProfile = await CloudAccountService.tryLoadCurrentUserProfile();
+        if (currentProfile !== null) {
+          await CloudAccountService.saveUser(context, currentProfile);
+          return currentProfile;
+        }
+        if (savedUser.userId.length > 0) {
+          return savedUser;
+        }
+      } catch (error) {
+        await CloudAccountService.clearSavedUser(context);
+      }
+    }
+
+    let currentProfile = await CloudAccountService.tryLoadCurrentUserProfile();
+    if (currentProfile !== null) {
+      await CloudAccountService.saveUser(context, currentProfile);
+      return currentProfile;
+    }
+    return null;
+  }
+
+  // loadAuthToken è¯»å– AGC å½“å‰ç”¨æˆ· tokenï¼Œç”¨äºç¡®è®¤äº‘ç«¯ç™»å½•çŠ¶æ€ã€‚
+  static async loadAuthToken(context: common.Context): Promise<string> {
+    try {
+      CloudAccountService.initAuth(context);
+      let currentUser = await auth.getCurrentUser();
+      if (currentUser === null) {
+        return '';
+      }
+      let token = await currentUser.getToken(false);
+      return CloudAccountService.safeText(token.getString());
+    } catch (error) {
+      return '';
+    }
+  }
+
+  // signInWithLocalTrial åˆ›å»ºæœ¬æœºè¯•ç”¨è´¦å·ï¼Œç”¨äºå…ˆæ‰“é€š UI å’ŒåŒæ­¥å‡†å¤‡æµç¨‹ã€‚
+  static async signInWithLocalTrial(context: common.Context): Promise<CloudUserProfile> {
+    let nowText = CloudAccountService.getNowText();
+    let user: CloudUserProfile = {
+      userId: 'local-trial-user',
+      displayName: 'æœ¬æœºç”¨æˆ·',
+      provider: CloudAccountService.providerLocalTrial,
+      openId: '',
+      unionId: '',
+      authToken: '',
+      avatarUrl: '',
+      loginAt: nowText
+    };
+    await CloudAccountService.saveUser(context, user);
+    return user;
+  }
+
+  // signInWithHuaweiAccount é€šè¿‡ AGC è®¤è¯æœåŠ¡è°ƒèµ·åä¸ºå¸å·ç™»å½•ã€‚
+  static async signInWithHuaweiAccount(context: common.Context): Promise<CloudUserProfile> {
+    CloudAccountService.initAuth(context);
+    CloudAccountService.checkAuthConfigFile(context);
+
+    let currentProfile = await CloudAccountService.tryLoadCurrentUserProfile();
+    if (currentProfile !== null) {
+      await CloudAccountService.saveUser(context, currentProfile);
+      return currentProfile;
+    }
+
+    let signInParam = CloudAccountService.createHuaweiSignInParam();
+    try {
+      let user = await CloudAccountService.signInWithParam(signInParam);
+      await CloudAccountService.saveUser(context, user);
+      return user;
+    } catch (error) {
+      if (!CloudAccountService.isAlreadySignedInError(error as Error)) {
+        throw error as Error;
+      }
+      await CloudAccountService.signOut(context);
+      let retryUser = await CloudAccountService.signInWithParam(signInParam);
+      await CloudAccountService.saveUser(context, retryUser);
+      return retryUser;
+    }
+  }
+
+  // signOut æ¸…é™¤ AGC å’Œæœ¬åœ°ç™»å½•çŠ¶æ€ã€‚
+  static async signOut(context: common.Context): Promise<void> {
+    try {
+      await auth.signOut();
+    } catch (error) {
+    }
+    await CloudAccountService.clearSavedUser(context);
+  }
+
+  // tryLoadCurrentUserProfile å®‰å…¨è¯»å– AGC å½“å‰ç”¨æˆ·ï¼Œå¤±è´¥æ—¶ä¸å½±å“é¡µé¢åŠ è½½ã€‚
+  private static async tryLoadCurrentUserProfile(): Promise<CloudUserProfile | null> {
+    try {
+      let currentUser = await auth.getCurrentUser();
+      if (currentUser !== null) {
+        return await CloudAccountService.createUserProfile(currentUser);
+      }
+    } catch (error) {
+    }
+    return null;
+  }
+
+  // signInWithParam æ‰§è¡Œ AGC ç™»å½•ã€‚
+  private static async signInWithParam(signInParam: SignInParam): Promise<CloudUserProfile> {
+    let signInResult: SignInResult = await auth.signIn(signInParam);
+    let agcUser: AuthUser = signInResult.getUser();
+    return await CloudAccountService.createUserProfile(agcUser);
+  }
+
+  // applyLocalAuthCredential ä»é…ç½®æˆ–æœ¬åœ°ç§æœ‰ rawfile æ³¨å…¥ AGC Client Secretï¼Œä¸åœ¨ä»£ç ä¸­ç¡¬ç¼–ç ã€‚
+  private static applyLocalAuthCredential(context: common.Context, agcJson: string): void {
+    let config = JSON.parse(agcJson) as AgcServiceConfig;
+    let localCredential = CloudAccountService.loadLocalAuthCredential(context);
+    let clientId = CloudAccountService.safeText(localCredential.clientId);
+    if (clientId.length === 0) {
+      clientId = CloudAccountService.safeText(config.client.client_id);
+    }
+    if (clientId.length === 0) {
+      clientId = CloudAccountService.safeText(config.oauth_client.client_id);
+    }
+    if (clientId.length > 0) {
+      auth.setClientId(clientId);
+    }
+
+    let clientSecret = CloudAccountService.safeText(config.client.client_secret);
+    let secretSource = 'agconnect-services.json';
+    if (clientSecret.length === 0) {
+      clientSecret = CloudAccountService.safeText(localCredential.clientSecret);
+      secretSource = 'agconnect-auth-secret.json';
+    }
+    if (clientSecret.length > 0) {
+      auth.setClientSecret(clientSecret);
+    }
+
+    hilog.info(0x0000, 'XiaoyuLedger',
+      'AGC auth credential: clientIdLength=%{public}d, clientSecretLength=%{public}d, secretSource=%{public}s',
+      clientId.length, clientSecret.length, clientSecret.length > 0 ? secretSource : 'empty');
+  }
+
+  // loadLocalAuthCredential è¯»å–æœ¬åœ°å¿½ç•¥æäº¤çš„ AGC Client ID å’Œ Client Secretã€‚
+  private static loadLocalAuthCredential(context: common.Context): AgcAuthSecretConfig {
+    try {
+      let file = context.resourceManager.getRawFileContentSync('agconnect-auth-secret.json');
+      let json: string = buffer.from(file.buffer).toString();
+      return JSON.parse(json) as AgcAuthSecretConfig;
+    } catch (error) {
+      return {
+        clientId: '',
+        clientSecret: ''
+      };
+    }
+  }
+
+  // checkAuthConfigFile æ£€æŸ¥ AGC é…ç½®æ–‡ä»¶å…³é”®å­—æ®µï¼Œä¸è¾“å‡ºæ•æ„Ÿå†…å®¹ã€‚
+  private static checkAuthConfigFile(context: common.Context): void {
+    try {
+      let file = context.resourceManager.getRawFileContentSync('agconnect-services.json');
+      let json: string = buffer.from(file.buffer).toString();
+      let config = JSON.parse(json) as AgcServiceConfig;
+      let client = config.client;
+      let oauthClient = config.oauth_client;
+      let code = config.code;
+      let productId = CloudAccountService.safeText(client.product_id);
+      let packageName = CloudAccountService.safeText(client.package_name);
+      let clientId = CloudAccountService.safeText(oauthClient.client_id);
+      let codeCount = CloudAccountService.countAgcCodeFields(code);
+
+      hilog.info(0x0000, 'XiaoyuLedger',
+        'AGC auth config file: productId=%{public}s, packageName=%{public}s, clientId=%{public}s, codeCount=%{public}d',
+        productId, packageName, clientId, codeCount);
+
+      if (productId.length === 0 || packageName.length === 0 || clientId.length === 0 || codeCount <= 0) {
+        throw new Error('AGC Auth é…ç½®æ–‡ä»¶å…³é”®å­—æ®µä¸å®Œæ•´');
+      }
+    } catch (error) {
+      let message = CloudAccountService.getErrorMessage(error);
+      hilog.error(0x0000, 'XiaoyuLedger', 'AGC auth config file check failed: %{public}s', message);
+      throw new Error('AGC Auth é…ç½®æ–‡ä»¶æ£€æŸ¥å¤±è´¥ï¼š' + message);
+    }
+  }
+
+  // countAgcCodeFields ç»Ÿè®¡ AGC é…ç½®ä¸­çš„åŠ å¯†å‡­æ®å­—æ®µæ•°é‡ã€‚
+  private static countAgcCodeFields(code: AgcCodeConfig): number {
+    let count = 0;
+    if (CloudAccountService.safeText(code.code1).length > 0) {
+      count++;
+    }
+    if (CloudAccountService.safeText(code.code2).length > 0) {
+      count++;
+    }
+    if (CloudAccountService.safeText(code.code3).length > 0) {
+      count++;
+    }
+    if (CloudAccountService.safeText(code.code4).length > 0) {
+      count++;
+    }
+    return count;
+  }
+
+  // createHuaweiSignInParam åˆ›å»ºåä¸ºå¸å·ç™»å½•å‚æ•°ã€‚
+  private static createHuaweiSignInParam(): SignInParam {
+    let credentialInfo: HwIdCredentialInfo = {
+      kind: 'hwid'
+    };
+    let signInParam: SignInParam = {
+      autoCreateUser: true,
+      credentialInfo: credentialInfo
+    };
+    return signInParam;
+  }
+
+  // createUserProfile å°† AGC å½“å‰ç”¨æˆ·è½¬æ¢ä¸ºé¡µé¢å’ŒåŒæ­¥æœåŠ¡ä½¿ç”¨çš„è´¦å·èµ„æ–™ã€‚
+  private static async createUserProfile(agcUser: AuthUser): Promise<CloudUserProfile> {
+    let tokenResult: TokenResult = await agcUser.getToken(false);
+    let uid = CloudAccountService.safeText(agcUser.getUid());
+    let displayName = CloudAccountService.safeText(agcUser.getDisplayName());
+    let user: CloudUserProfile = {
+      userId: uid,
+      displayName: displayName.length > 0 ? displayName : 'åä¸ºç”¨æˆ·',
+      provider: CloudAccountService.providerHuawei,
+      openId: uid,
+      unionId: '',
+      authToken: CloudAccountService.safeText(tokenResult.getString()),
+      avatarUrl: CloudAccountService.safeText(agcUser.getPhotoUrl()),
+      loginAt: CloudAccountService.getNowText()
+    };
+    return user;
+  }
+
+  // saveUser ä¿å­˜ç™»å½•è´¦å·èµ„æ–™ã€‚
+  static async saveUser(context: common.Context, user: CloudUserProfile): Promise<void> {
+    let store = await preferences.getPreferences(context, CloudAccountService.storeName);
+    await store.put(CloudAccountService.userKey, JSON.stringify(CloudAccountService.normalizeUser(user)));
+    await store.flush();
+  }
+
+  // clearSavedUser åªæ¸…é™¤æœ¬åœ°ä¿å­˜çš„ç™»å½•èµ„æ–™ã€‚
+  private static async clearSavedUser(context: common.Context): Promise<void> {
+    let store = await preferences.getPreferences(context, CloudAccountService.storeName);
+    await store.put(CloudAccountService.userKey, '');
+    await store.flush();
+  }
+
+  // isAlreadySignedInError åˆ¤æ–­ AGC Auth æ˜¯å¦å› ä¸ºå·²æœ‰ç™»å½•ç”¨æˆ·è€Œæ‹’ç»é‡å¤ç™»å½•ã€‚
+  private static isAlreadySignedInError(error: Error): boolean {
+    let message = CloudAccountService.safeText(error.message);
+    return message.indexOf('already sign in a user') >= 0;
+  }
+
+  // normalizeUser æ¸…ç†æ—§ç‰ˆæœ¬ç¼ºå¤±å­—æ®µã€‚
+  private static normalizeUser(user: CloudUserProfile): CloudUserProfile {
+    let displayName = CloudAccountService.safeText(user.displayName);
+    let provider = CloudAccountService.safeText(user.provider);
+    let normalized: CloudUserProfile = {
+      userId: CloudAccountService.safeText(user.userId),
+      displayName: displayName.length > 0 ? displayName : 'æœªå‘½åç”¨æˆ·',
+      provider: provider.length > 0 ? provider : CloudAccountService.providerHuawei,
+      openId: CloudAccountService.safeText(user.openId),
+      unionId: CloudAccountService.safeText(user.unionId),
+      authToken: CloudAccountService.safeText(user.authToken),
+      avatarUrl: CloudAccountService.safeText(user.avatarUrl),
+      loginAt: CloudAccountService.safeText(user.loginAt)
+    };
+    return normalized;
+  }
+
+  // safeText å…¼å®¹ AGC SDK æˆ–æ—§æœ¬åœ°ç¼“å­˜è¿”å› undefined çš„å­—ç¬¦ä¸²å­—æ®µã€‚
+  private static safeText(value: string | undefined): string {
+    if (typeof value === 'string') {
+      return value;
+    }
+    return '';
+  }
+
+  // getErrorMessage æå– SDK å¼‚å¸¸æ¶ˆæ¯ï¼Œé¿å…æ—¥å¿—åªæ˜¾ç¤ºç©ºå¯¹è±¡ã€‚
+  private static getErrorMessage(error: Object): string {
+    let err = error as Error;
+    if (err.message !== undefined && err.message.length > 0) {
+      return err.message;
+    }
+    return JSON.stringify(error);
+  }
+
+  // getNowText è¿”å› yyyy-MM-dd HH:mm:ssã€‚
+  private static getNowText(): string {
+    let date = new Date();
+    let dateText = MockData.formatDateValue(date.getFullYear(), date.getMonth() + 1, date.getDate());
+    let hours = date.getHours() < 10 ? '0' + date.getHours().toString() : date.getHours().toString();
+    let minutes = date.getMinutes() < 10 ? '0' + date.getMinutes().toString() : date.getMinutes().toString();
+    let seconds = date.getSeconds() < 10 ? '0' + date.getSeconds().toString() : date.getSeconds().toString();
+    return dateText + ' ' + hours + ':' + minutes + ':' + seconds;
+  }
+}
+
+interface AgcServiceConfig {
+  client: AgcClientConfig;
+  oauth_client: AgcOauthClientConfig;
+  code: AgcCodeConfig;
+}
+
+interface AgcClientConfig {
+  product_id: string;
+  package_name: string;
+  client_id?: string;
+  client_secret?: string;
+}
+
+interface AgcOauthClientConfig {
+  client_id: string;
+}
+
+interface AgcCodeConfig {
+  code1: string;
+  code2: string;
+  code3: string;
+  code4: string;
+}
+
+interface AgcAuthSecretConfig {
+  clientId?: string;
+  clientSecret: string;
+}
+ÀÔrD•¬@ohos.buffer¶@ohos.data.preferences«@ohos.hilog°../mock/MockData²@hw-agconnect/authÔrE—ªassertions¨external¢id¤meta±moduleSideEffectsªresolvedByµsyntheticNamedExportsAÃÙf hvigor_ignore_C:_Program Files_Huawei_DevEco Studio_sdk_default_openharmony_ets_api_@ohos.buffer.d.tsÔrF‘¯hostModulesInfo‘C¬@ohos.buffer¥entryÃªoh-resolveÂEAÃÙp hvigor_ignore_C:_Program Files_Huawei_DevEco Studio_sdk_default_openharmony_ets_api_@ohos.data.preferences.d.tsF‘C¶@ohos.data.preferences¥entryÃªoh-resolveÂEAÃÙe hvigor_ignore_C:_Program Files_Huawei_DevEco Studio_sdk_default_openharmony_ets_api_@ohos.hilog.d.tsAÃªoh-resolveÂEAÂÙ?D:\HarmonyApp\XiaoyuLedger\entry\src\main\ets\mock\MockData.etsAÃªoh-resolveÂEAÃ²@hw-agconnect/authF‘C²@hw-agconnect/auth¥entryÃªoh-resolveÂ“ÔrG–§version¤fileªsourceRoot§sources¥names¨mappings¶CloudAccountService.js ‘·CloudAccountService.etsÜ6–”   ” 	” ” ”! #”" $–”   ” 	” ” ”0 *”1 +–”   ” 	” ” ” 3”  4–”   ” ” ÌU” Ì[”% Ìo”& Ìp˜”   ” ”	 	” ” ” ”+ +”, ,’”   ”) )””  	 ” 	” 	”  	 ’” ”. ,–” ”
+ ” 	” ” ” )–” ” ” ”  ”/ +”1 -’” ” ‘”	 ’” ” ” ” 
+” ” ” ” ”. (”/ )”ÌD >”ÌE ?”Ì^ ÌX”Ì_ ÌY”Ì` ÌZÜ ” ” 
+” ” ” ”  ”" $”# %”' )”( *”. 0”/ 1”0 2”8 :”: <”; =›” ” 
+” ” ” ” ” ”" ”' !”( "”* $˜” ” ” ” ”  ”> 6”? 7”Ì@ 8‘” š” ” 
+” ” ” ” ” ”# ”$ ”% š” ” ”  ”8 2”9 3”Ì@ :”ÌB <”ÌF Ì@”ÌG ÌA”ÌH ÌB—” ” ”  ”/ )”2 ,”6 0”7 1‘”	 ”” ” ” ” ˜”  ”  ”  ”  ”  ”Ìm  Ìg”Ìn  Ìh”Ìo  Ìi‘”	 !’” "” "’” $”& $$˜” %”
+ %” %	” %” %” %” %”! %/Ü ” &” &” &” &” &”% &!”& &"”4 &0”5 &1”< &8”> &:”ÌQ &ÌM”ÌR &ÌN”Ì[ &ÌW”Ì\ &ÌX”Ì] &ÌYÜ ” '” '” '” '” '”$ ' ”% '!”( '$”) '%”< '8”= '9”ÌD 'Ì@”ÌF 'ÌB”ÌH 'ÌD”ÌI 'ÌE”ÌJ 'ÌF” (” (” (” (”" (”* (&”. (*”8 (4”9 (5”? (;”ÌB (>”ÌC (?”ÌE (ÌA’” )” )
+Ü ” *” *” *”  *”3 *+”4 *,”ÌA *9”ÌB *:”ÌF *>”ÌG *?”ÌL *ÌD”ÌM *ÌE”ÌW *ÌO”ÌX *Ìd”ÌY *Ìe”ÌZ *Ìfš” +” +” +” +”& +”+ +#”> +6”? +7”ÌM +ÌE”ÌO +ÌG”” ,
+” ,”$ ,”% ,‘” -	š” .” .”" .”% .”+ .#”> .6”? .7”ÌX .ÌP”ÌZ .ÌR”Ì[ .ÌS–” /” /”" /”' /”+ /#”- /%›” 0
+” 0”- 0#”. 0$”6 0,”7 0-”> 04”Ì@ 06”ÌN 0ÌD”ÌO 0ÌE”ÌP 0ÌF”” 1
+” 1”) 1”* 1 ‘” 2	š” 3” 3” 3” 3”$ 3”% 3”+ 3#”. 3&”/ 3'”1 3)”” 4
+” 4”$ 4”% 4‘” 5	‘” 6”” 6” 6” 6” 6™” 7” 7”) 7!”* 7"”8 70”9 71”Ì@ 78”ÌA 79”ÌB 7:‘” 8‘”	 9š” ;” ;” ;” ;”# ;”6 ;2”7 ;3”ÌP ;ÌL”ÌR ;ÌN”ÌS ;ÌO–” <” <” <” <”# <”% <!›” =” =”% =”& = ”. =(”/ =)”6 =0”8 =2”ÌF =Ì@”ÌG =ÌA”ÌH =ÌB”” >” >”! >”" >‘”	 ?”” Ì@” Ì@” Ì@” Ì@’” ÌA” ÌA’” ÌC”2 ÌC0˜” ÌD”
+ ÌD” ÌD	” ÌD” ÌD” ÌD” ÌD”& ÌD4’” ÌE” ÌE˜” ÌF” ÌF”  ÌF”( ÌF"”) ÌF#”0 ÌF*”1 ÌF+”2 ÌF,š” ÌG” ÌG
+” ÌG” ÌG”$ ÌG”( ÌG"”) ÌG#”7 ÌG1”9 ÌG3”: ÌG4–” ÌH” ÌH
+” ÌH”  ÌH”$ ÌH”& ÌH ”” ÌI” ÌI” ÌI” ÌI‘” ÌJœ” ÌK” ÌK
+” ÌK” ÌK” ÌK”) ÌK#”* ÌK$”2 ÌK,”3 ÌK-”8 ÌK2”9 ÌK3”: ÌK4œ” ÌL” ÌL”& ÌL ”' ÌL!”/ ÌL)”0 ÌL*”5 ÌL/”6 ÌL0”? ÌL9”ÌA ÌL;”ÌB ÌL<”ÌC ÌL=‘”	 ÌM”” ÌM” ÌM” ÌM” ÌM”” ÌN” ÌN” ÌN” ÌN‘”	 ÌO’” ÌP” ÌP’” ÌR”6 ÌR4˜” ÌS”
+ ÌS” ÌS	” ÌS” ÌS”% ÌS#”& ÌS$”- ÌS;™” ÌT” ÌT” ÌT” ÌT”) ÌT%”* ÌT&”4 ÌT0”6 ÌT2”7 ÌT3”” ÌU” ÌU” ÌU” ÌU!”” ÌV” ÌV” ÌV”& ÌV ”” ÌW” ÌW” ÌW” ÌW–” ÌX” ÌX” ÌX”) ÌX#”* ÌX$”< ÌX6”” ÌY” ÌY” ÌY” ÌY”” ÌZ” ÌZ” ÌZ” ÌZ”” Ì[” Ì[” Ì[” Ì[”” Ì\” Ì\” Ì\” Ì\”” Ì]” Ì]” Ì]” Ì]’”	 Ì^”
+ Ì^›” Ì_” Ì_
+”! Ì_”" Ì_”* Ì_&”+ Ì_'”2 Ì_.”4 Ì_0”8 Ì_4”9 Ì_5”: Ì_6”” Ì`” Ì`” Ì`” Ì`’” Ìa” Ìa’” Ìc”3 Ìc1˜” Ìd”
+ Ìd” Ìd	” Ìd” Ìd”( Ìd&”) Ìd'”0 Ìd>˜” Ìe” Ìe” Ìe”$ Ìe ”% Ìe!”, Ìe(”- Ìe)”. Ìe*˜” Ìf” Ìf” Ìf”/ Ìf+”0 Ìf,”7 Ìf3”8 Ìf4”9 Ìf5š” Ìh” Ìh” Ìh” Ìh”# Ìh”6 Ìh2”7 Ìh3”ÌP ÌhÌL”ÌR ÌhÌN”ÌS ÌhÌO–” Ìi” Ìi” Ìi” Ìi”# Ìi”% Ìi!›” Ìj” Ìj”% Ìj”& Ìj ”. Ìj(”/ Ìj)”6 Ìj0”8 Ìj2”ÌF ÌjÌ@”ÌG ÌjÌA”ÌH ÌjÌB”” Ìk” Ìk”! Ìk”" Ìk‘”	 Ìl™” Ìn” Ìn” Ìn” Ìn”- Ìn)”. Ìn*”ÌE ÌnÌA”ÌG ÌnÌC”ÌH ÌnÌD’” Ìo” Ìoœ” Ìp” Ìp
+” Ìp” Ìp” Ìp”0 Ìp*”1 Ìp+”Ì@ Ìp:”ÌA Ìp;”ÌL ÌpÌF”ÌM ÌpÌG”ÌN ÌpÌH›” Ìq” Ìq”% Ìq”& Ìq ”. Ìq(”/ Ìq)”6 Ìq0”8 Ìq2”< Ìq6”= Ìq7”> Ìq8”” Ìr” Ìr” Ìr” Ìr‘”	 Ìs”” Ìs” Ìs” Ìs” Ìsš” Ìt” Ìt
+” Ìt”$ Ìt”% Ìt”; Ìt5”< Ìt6”ÌA ÌtÌD”ÌB ÌtÌE”ÌD ÌtÌG”” Ìu” Ìu” Ìu” Ìu‘” Ìv™” Ìw” Ìw”% Ìw”& Ìw ”- Ìw'”. Ìw(”5 Ìw/”6 Ìw0”7 Ìw1œ” Ìx” Ìx
+” Ìx” Ìx”" Ìx”5 Ìx/”6 Ìx0”ÌE Ìx?”ÌF ÌxÌ@”ÌQ ÌxÌK”ÌR ÌxÌL”ÌS ÌxÌM›” Ìy” Ìy”% Ìy”& Ìy ”. Ìy(”/ Ìy)”6 Ìy0”8 Ìy2”ÌA Ìy;”ÌB Ìy<”ÌC Ìy=”” Ìz” Ìz” Ìz” Ìz‘”	 Ì{’” Ì|” Ì|’” Ì~” Ì~˜” Ì”
+ Ì” Ì	” Ì” Ì” Ì” Ì”  Ì.’” Ì€” Ì€—” Ì” Ì” Ì” Ì” Ì”  Ì”! Ì‘”	 Ì‚”” Ì‚” Ì‚” Ì‚” Ì‚‘”	 Ìƒ™” Ì„” Ì„
+”! Ì„”" Ì„”0 Ì„,”1 Ì„-”8 Ì„4”9 Ì„5”: Ì„6’” Ì…” Ì…’” Ì‡”: Ì‡8–” Ìˆ
+”
+ Ìˆ” Ìˆ” Ìˆ” Ìˆ”* Ìˆ0’” Ì‰” Ì‰š” ÌŠ” ÌŠ
+” ÌŠ” ÌŠ”$ ÌŠ”( ÌŠ"”) ÌŠ#”7 ÌŠ1”9 ÌŠ3”: ÌŠ4–” Ì‹” Ì‹
+” Ì‹”  Ì‹”$ Ì‹”& Ì‹ š” ÌŒ” ÌŒ” ÌŒ”0 ÌŒ(”1 ÌŒ)”ÌB ÌŒ:”ÌC ÌŒ;”ÌN ÌŒÌF”ÌO ÌŒÌG”ÌP ÌŒÌH‘” Ì‘”	 Ì”” Ì” Ì” Ì” Ì‘”	 Ì”” Ì” Ì” Ì” Ì’” Ì‘” Ì‘’” Ì“”! Ì“˜” Ì”
+”
+ Ì”” Ì”” Ì”” Ì””  Ì”&”! Ì”'”, Ì”?œ” Ì•” Ì•” Ì•” Ì•%”! Ì•+”% Ì•/”& Ì•0”, Ì•6”- Ì•7”8 Ì•ÌB”9 Ì•ÌC”: Ì•ÌD™” Ì–” Ì–” Ì–” Ì–”" Ì–(”# Ì–)”* Ì–0”, Ì–2”- Ì–3š” Ì—” Ì—” Ì—”( Ì—$”) Ì—%”: Ì—6”; Ì—7”ÌB Ì—>”ÌC Ì—?”ÌD Ì—Ì@’” Ì˜” Ì˜’” Ìš”ÌO ÌšÌM˜” Ì›
+”
+ Ì›” Ì›”# Ì›)”$ Ì›*”+ Ì›ÌA”- Ì›ÌC”4 Ì›ÌR›” Ìœ” Ìœ” Ìœ” Ìœ” Ìœ” Ìœ” Ìœ”  Ìœ”' Ìœ#”( Ìœ8”) Ìœ9›” Ì” Ì” Ì” Ì”1 Ì-”2 Ì.”ÌI ÌÌE”ÌJ ÌÌF”ÌQ ÌÌM”ÌR ÌÌN”ÌS ÌÌO” Ì” Ì” Ì” Ì”* Ì&”+ Ì'”3 Ì/”4 Ì0”ÌC Ì?”ÌD ÌÌ@”ÌL ÌÌH”ÌM ÌÌI”ÌN ÌÌJ˜” ÌŸ” ÌŸ” ÌŸ” ÌŸ” ÌŸ”  ÌŸ”! ÌŸ”# ÌŸ” Ì ” Ì ” Ì ”* Ì $”+ Ì %”3 Ì -”4 Ì .”: Ì 4”; Ì 5”ÌA Ì ;”ÌB Ì <”ÌK Ì ÌE”ÌL Ì ÌF”ÌM Ì ÌG‘”	 Ì¡˜” Ì¢” Ì¢” Ì¢” Ì¢” Ì¢”  Ì¢”! Ì¢”# Ì¢” Ì£” Ì£” Ì£”* Ì£$”+ Ì£%”3 Ì£-”4 Ì£.”: Ì£4”; Ì£5”ÌG Ì£ÌA”ÌH Ì£ÌB”ÌQ Ì£ÌK”ÌR Ì£ÌL”ÌS Ì£ÌM‘”	 Ì¤˜” Ì¥” Ì¥” Ì¥” Ì¥” Ì¥” Ì¥” Ì¥”! Ì¥˜” Ì¦” Ì¦
+” Ì¦” Ì¦” Ì¦”% Ì¦”& Ì¦ ”' Ì¦!‘”	 Ì§Ÿ” Ì©” Ì©” Ì©” Ì©”. Ì©*”/ Ì©+”7 Ì©3”8 Ì©4”> Ì©:”? Ì©;”ÌE Ì©ÌA”ÌF Ì©ÌB”ÌS Ì©ÌO”ÌT Ì©ÌP”ÌU Ì©ÌQ–” Ìª” Ìª” Ìª” Ìª”4 Ìª0”5 Ìª1˜” Ì«” Ì«” Ì«” Ì«” Ì«”$ Ì« ”% Ì«!”' Ì«#œ” Ì¬” Ì¬” Ì¬”. Ì¬(”/ Ì¬)”7 Ì¬1”8 Ì¬2”ÌG Ì¬ÌA”ÌH Ì¬ÌB”ÌT Ì¬ÌN”ÌU Ì¬ÌO”ÌV Ì¬ÌP•” Ì­” Ì­” Ì­”7 Ì­1”8 Ì­2‘”	 Ì®˜” Ì¯” Ì¯” Ì¯” Ì¯” Ì¯”" Ì¯”# Ì¯”% Ì¯!˜” Ì°” Ì°
+” Ì°”  Ì°”! Ì°”- Ì°'”. Ì°(”/ Ì°)‘”	 Ì±Ü "” Ì³” Ì³	” Ì³
+” Ì³” Ì³” Ì³” Ì³”) Ì³%”+ Ì´”Ì“ Ì´Ìn”Ì• Ìµ”Ì Ìµ”Ì Ìµ”Ì¤ Ìµ”Ì¦ Ìµ”Ì² Ìµ#”Ì³ Ìµ$”Ì¹ Ìµ*”Ì» Ìµ,”ÌÇ Ìµ8”ÌÈ Ìµ9”ÌÎ Ìµ?”ÌÑ ÌµÌB”ÌÒ ÌµÌC”ÌÓ ÌµÌD”ÌÔ ÌµÌE”ÌÕ ÌµÌF”Ìá ÌµÌR”Ìâ ÌµÌS”Ìã ÌµÌT”Ìä ÌµÌU”Ìë ÌµÌ\”Ìì ÌµÌ]”Ìí ÌµÌ^’” Ì¶” Ì¶’” Ì¸”ÌG Ì¸ÌE–” Ì¹
+”
+ Ì¹” Ì¹”" Ì¹(”# Ì¹)”* Ì¹Ì@’” Ìº” Ìº” Ì»” Ì»
+” Ì»” Ì»” Ì»” Ì»”. Ì»(”/ Ì»)”ÌD Ì»>”ÌE Ì»?”Ìa Ì»Ì[”Ìb Ì»Ì\”Ìc Ì»Ì]Ü ” Ì¼” Ì¼
+” Ì¼” Ì¼” Ì¼” Ì¼ ”" Ì¼$”# Ì¼%”' Ì¼)”( Ì¼*”. Ì¼0”/ Ì¼1”0 Ì¼2”8 Ì¼:”: Ì¼<”; Ì¼=™” Ì½” Ì½” Ì½” Ì½” Ì½” Ì½”" Ì½”# Ì½4”$ Ì½5‘”	 Ì¾”” Ì¾” Ì¾” Ì¾” Ì¾’” Ì¿” Ì¿”” ÌÀ” ÌÀ” ÌÀ” ÌÀ”” ÌÁ” ÌÁ” ÌÁ”  ÌÁ’” ÌÂ” ÌÂ‘”	 ÌÃ’” ÌÄ” ÌÄ’” ÌÆ”3 ÌÆ1–” ÌÇ
+”
+ ÌÇ” ÌÇ” ÌÇ$” ÌÇ%”& ÌÇ<’” ÌÈ” ÌÈ” ÌÉ” ÌÉ
+” ÌÉ” ÌÉ” ÌÉ” ÌÉ”. ÌÉ(”/ ÌÉ)”ÌD ÌÉ>”ÌE ÌÉ?”Ì^ ÌÉÌX”Ì_ ÌÉÌY”Ì` ÌÉÌZÜ ” ÌÊ” ÌÊ
+” ÌÊ” ÌÊ” ÌÊ” ÌÊ ”" ÌÊ$”# ÌÊ%”' ÌÊ)”( ÌÊ*”. ÌÊ0”/ ÌÊ1”0 ÌÊ2”8 ÌÊ:”: ÌÊ<”; ÌÊ=›” ÌË” ÌË
+” ÌË” ÌË” ÌË” ÌË”# ÌË”$ ÌË”( ÌË"”) ÌË7”* ÌË8˜” ÌÌ” ÌÌ
+” ÌÌ” ÌÌ” ÌÌ”  ÌÌ”& ÌÌ ”' ÌÌ!˜” ÌÍ” ÌÍ
+” ÌÍ” ÌÍ”$ ÌÍ”% ÌÍ”1 ÌÍ+”2 ÌÍ,˜” ÌÎ” ÌÎ
+” ÌÎ” ÌÎ” ÌÎ” ÌÎ”" ÌÎ”# ÌÎ” ÌÏ” ÌÏ
+” ÌÏ” ÌÏ”/ ÌÏ)”0 ÌÏ*”8 ÌÏ2”9 ÌÏ3”? ÌÏ9”Ì@ ÌÏ:”ÌJ ÌÏÌD”ÌK ÌÏÌE”ÌL ÌÏÌF” ÌĞ” ÌĞ
+” ÌĞ” ÌĞ”1 ÌĞ+”2 ÌĞ,”: ÌĞ4”; ÌĞ5”ÌA ÌĞ;”ÌB ÌĞ<”ÌN ÌĞÌH”ÌO ÌĞÌI”ÌP ÌĞÌJ” ÌÑ” ÌÑ
+” ÌÑ” ÌÑ”. ÌÑ(”/ ÌÑ)”7 ÌÑ1”8 ÌÑ2”ÌC ÌÑ=”ÌD ÌÑ>”ÌM ÌÑÌG”ÌN ÌÑÌH”ÌO ÌÑÌI›” ÌÒ” ÌÒ
+” ÌÒ” ÌÒ”/ ÌÒ)”0 ÌÒ*”ÌB ÌÒ<”ÌC ÌÒ=”ÌG ÌÒÌA”ÌH ÌÒÌB”ÌI ÌÒÌCÜ ” ÌÔ” ÌÔ” ÌÔ” ÌÔ” ÌÔ” ÌÔ” ÌÔ”- ÌÔ'”/ ÌÕ”Ì ÌÕÌw”Ì  ÌÖ”Ì© ÌÖ”Ì« ÌÖ”Ì¶ ÌÖ”Ì¸ ÌÖ ”ÌÀ ÌÖ(”ÌÂ ÌÖ*”ÌË ÌÖ3”ÌÌ ÌÖ4”ÌÍ ÌÖ5Ü ” ÌØ” ÌØ
+” ÌØ” ÌØ”  ÌØ”% ÌØ”& ÌØ ”* ÌØ$”5 ÌØ/”6 ÌØ0”< ÌØ6”ÌA ÌØ;”ÌB ÌØ<”ÌF ÌØÌ@”ÌN ÌØÌH”ÌO ÌØÌI”ÌU ÌØÌO”ÌZ ÌØÌT”Ì[ ÌØÌU”Ì_ ÌØÌY”Ìh ÌØÌb”Ìl ÌØÌf”Ìm ÌØÌg”Ìo ÌØÌi˜” ÌÙ” ÌÙ” ÌÙ” ÌÙ”  ÌÙ”6 ÌÙ.”7 ÌÙ/”8 ÌÙ0‘” ÌÚ‘”	 ÌÛ”” ÌÛ” ÌÛ” ÌÛ” ÌÛ›” ÌÜ” ÌÜ
+” ÌÜ” ÌÜ”- ÌÜ'”. ÌÜ(”= ÌÜ7”> ÌÜ8”ÌC ÌÜ=”ÌD ÌÜ>”ÌE ÌÜ?” Ìİ” Ìİ” Ìİ” Ìİ” Ìİ” Ìİ”  Ìİ”. Ìİ(”0 Ìİ*”Ì_ ÌİÌY”Ìa ÌİÌ[”Ìh ÌİÌb”Ìi ÌİÌc”Ìj ÌİÌdš” ÌŞ” ÌŞ” ÌŞ” ÌŞ” ÌŞ”0 ÌŞ*”3 ÌŞ-”: ÌŞ4”; ÌŞ5”< ÌŞ6‘”	 Ìß’” Ìà” Ìà’” Ìâ”. Ìâ,–” Ìã
+”
+ Ìã” Ìã” Ìã#” Ìã$”" Ìã7–” Ìä” Ìä” Ìä” Ìä” Ìä” ÌäŸ” Ìå” Ìå” Ìå”  Ìå”( Ìå$”) Ìå%”- Ìå)”. Ìå*”3 Ìå/”4 Ìå0”5 Ìå1”; Ìå7”> Ìå:”? Ìå;”ÌA Ìå=”” Ìæ” Ìæ” Ìæ” Ìæ‘”	 ÌçŸ” Ìè” Ìè” Ìè”  Ìè”( Ìè$”) Ìè%”- Ìè)”. Ìè*”3 Ìè/”4 Ìè0”5 Ìè1”; Ìè7”> Ìè:”? Ìè;”ÌA Ìè=”” Ìé” Ìé” Ìé” Ìé‘”	 ÌêŸ” Ìë” Ìë” Ìë”  Ìë”( Ìë$”) Ìë%”- Ìë)”. Ìë*”3 Ìë/”4 Ìë0”5 Ìë1”; Ìë7”> Ìë:”? Ìë;”ÌA Ìë=”” Ìì” Ìì” Ìì” Ìì‘”	 ÌíŸ” Ìî” Ìî” Ìî”  Ìî”( Ìî$”) Ìî%”- Ìî)”. Ìî*”3 Ìî/”4 Ìî0”5 Ìî1”; Ìî7”> Ìî:”? Ìî;”ÌA Ìî=”” Ìï” Ìï” Ìï” Ìï‘”	 Ìğ”” Ìñ” Ìñ” Ìñ” Ìñ’” Ìò” Ìò’” Ìô”* Ìô(”” Ìõ
+”
+ Ìõ” Ìõ”" Ìõ(”” Ìö” Ìö” Ìö” Ìö-”” Ì÷” Ì÷
+” Ì÷” Ì÷’”	 Ìø”
+ Ìø”” Ìù” Ìù” Ìù” Ìù#”” Ìú” Ìú” Ìú”  Ìú”” Ìû” Ìû” Ìû”* Ìû$’”	 Ìü”
+ Ìü”” Ìı” Ìı” Ìı” Ìı’” Ìş” Ìş’” Í ”5 Í 3˜” Í
+”
+ Í” Í” Í” Í”" Í(”# Í)”* Í:œ” Í” Í” Í” Í#”  Í)”' Í0”( Í1”0 Í9”1 Í:”6 Í?”7 ÍÌ@”8 ÍÌA” Í” Í” Í” Í”% Í!”& Í"”. Í*”/ Í+”6 Í2”7 Í3”= Í9”? Í;”Ì@ Í<”ÌA Í=” Í” Í” Í” Í”- Í)”. Í*”6 Í2”7 Í3”> Í:”? Í;”ÌM ÍÌI”ÌO ÍÌK”ÌP ÍÌL”ÌQ ÍÌM”” Í” Í” Í” Í!”” Í” Í” Í” ÍÜ ” Í” Í” Í”$ Í”% Í”+ Í%”. Í(”/ Í)”0 Í*”1 Í+”2 Í,”= Í7”> Í8”? Í9”Ì@ Í:”ÌF ÍÌ@–” Í” Í” Í”) Í#”* Í$”8 Í2”” Í	” Í	” Í	” Í	”” Í
+” Í
+” Í
+” Í
+œ” Í” Í” Í”* Í$”+ Í%”3 Í-”4 Í.”? Í9”Ì@ Í:”ÌI ÍÌC”ÌK ÍÌE”ÌL ÍÌFœ” Í” Í” Í”* Í$”+ Í%”3 Í-”4 Í.”; Í5”< Í6”ÌG ÍÌA”ÌI ÍÌC”ÌJ ÍÌD—” Í” Í” Í”( Í"”) Í#”3 Í-”5 Í/’”	 Í”
+ Í”” Í” Í” Í” Í’” Í” Í’” Í” Íš” Í”
+ Í” Í	” Í” Í” Í” Í”! Í/”# Í1”' ÍÌGÜ ” Í” Í” Í” Í” Í”% Í!”& Í"”4 Í0”5 Í1”< Í8”> Í:”ÌQ ÍÌM”ÌR ÍÌN”Ì[ ÍÌW”Ì\ ÍÌX”Ì] ÍÌYÜ ” Í” Í
+” Í” Í” Í” Í”+ Í'”, Í(”3 Í/”5 Í1”9 Í5”: Í6”ÌC Í?”ÌD ÍÌ@”ÌW ÍÌS”ÌX ÍÌT”Ìe ÍÌa”Ìf ÍÌb”Ìj ÍÌf”Ìk ÍÌg”Ìl ÍÌh”Ìm ÍÌi”Ìn ÍÌj—” Í” Í
+” Í” Í” Í” Í” Í’” Í” Í’” Í”# Í!˜” Í
+”
+ Í” Í” Í” Í” Í%”  Í&”' Í=Ü ” Í” Í” Í” Í” Í”% Í!”& Í"”4 Í0”5 Í1”< Í8”> Í:”ÌQ ÍÌM”ÌR ÍÌN”Ì[ ÍÌW”Ì\ ÍÌX”Ì] ÍÌY” Í” Í
+” Í” Í” Í” Í”+ Í'”, Í(”3 Í/”5 Í1”7 Í3”8 Í4”9 Í5—” Í” Í
+” Í” Í” Í” Í” Í’” Í” Í’” Í ”< Í :–” Í!
+”
+ Í!” Í!”! Í!'”" Í!(”' Í!4” Í"” Í"” Í"” Í"”) Í"%”* Í"&”2 Í".”3 Í"/”8 Í"4”9 Í"5”Ì@ Í"<”ÌA Í"=”ÌB Í">›” Í#” Í#” Í#” Í#” Í#” Í#”7 Í#3”8 Í#4”< Í#8”= Í#9”> Í#:’” Í$” Í$’” Í&” Í&–” Í'
+”
+ Í'” Í'” Í'” Í'” Í'5” Í(” Í(” Í(” Í(”- Í()”. Í(*”6 Í(2”7 Í(3”; Í(7”< Í(8”ÌG Í(ÌC”ÌH Í(ÌD”ÌI Í(ÌE” Í)” Í)” Í)” Í)”* Í)&”+ Í)'”3 Í)/”4 Í)0”8 Í)4”9 Í)5”ÌA Í)=”ÌB Í)>”ÌC Í)?”” Í*” Í*” Í*” Í*'›” Í+” Í+” Í+”' Í+!”( Í+"”0 Í+*”1 Í++”5 Í+/”6 Í+0”< Í+6”= Í+7Ü ” Í,” Í,” Í,”$ Í,”% Í,”+ Í,%”. Í,(”/ Í,)”0 Í,*”1 Í,+”2 Í,,”= Í,7”> Í,8”? Í,9”Ì@ Í,:”ÌG Í,ÌAÜ ” Í-” Í-” Í-” Í-” Í-”% Í-”( Í-"”) Í-#”* Í-$”+ Í-%”, Í-&”4 Í-.”5 Í-/”6 Í-0”7 Í-1”ÌJ Í-ÌD”ÌK Í-ÌE”ÌY Í-ÌS›” Í.” Í.” Í.”' Í.!”( Í."”0 Í.*”1 Í.+”5 Í./”6 Í.0”< Í.6”= Í.7›” Í/” Í/” Í/”( Í/"”) Í/#”1 Í/+”2 Í/,”6 Í/0”7 Í/1”> Í/8”? Í/9›” Í0” Í0” Í0”* Í0$”+ Í0%”3 Í0-”4 Í0.”8 Í02”9 Í03”ÌB Í0<”ÌC Í0=›” Í1” Í1” Í1”* Í1$”+ Í1%”3 Í1-”4 Í1.”8 Í12”9 Í13”ÌB Í1<”ÌC Í1=›” Í2” Í2” Í2”( Í2"”) Í2#”1 Í2+”2 Í2,”6 Í20”7 Í21”> Í28”? Í29’”	 Í3”
+ Í3”” Í4” Í4” Í4” Í4’” Í5” Í5’” Í7”5 Í73–” Í8
+”
+ Í8” Í8” Í8” Í8” Í83—” Í9” Í9” Í9” Í9” Í9”% Í9!”' Í9#”” Í:” Í:” Í:” Í:‘”	 Í;”” Í<” Í<” Í<” Í<’” Í=” Í=’” Í?”. Í?,–” Í@
+”
+ Í@” Í@” Í@ ” Í@!”  Í@.–” ÍA” ÍA” ÍA” ÍA” ÍA” ÍAÜ ” ÍB” ÍB” ÍB” ÍB” ÍB” ÍB”% ÍB!”) ÍB%”, ÍB(”- ÍB)”4 ÍB0”5 ÍB1”; ÍB7”> ÍB:”? ÍB;”ÌA ÍB=–” ÍC” ÍC” ÍC” ÍC” ÍC” ÍC‘”	 ÍD™” ÍE” ÍE” ÍE” ÍE” ÍE” ÍE”# ÍE”$ ÍE ”% ÍE!’” ÍF” ÍF’” ÍH”) ÍH'”” ÍI
+”
+ ÍI” ÍI” ÍI˜” ÍJ” ÍJ” ÍJ” ÍJ” ÍJ” ÍJ” ÍJ” ÍJÜ ” ÍK” ÍK” ÍK” ÍK” ÍK”  ÍK”/ ÍK+”0 ÍK,”4 ÍK0”5 ÍK1”Ì@ ÍK<”ÌB ÍK>”ÌD ÍKÌ@”ÌH ÍKÌD”ÌI ÍKÌE”ÌQ ÍKÌM”ÌS ÍKÌO”ÌV ÍKÌR”ÌW ÍKÌS”ÌY ÍKÌU”Ì] ÍKÌY”Ì^ ÍKÌZ”Ìe ÍKÌa”Ìg ÍKÌc”Ìh ÍKÌd”Ìi ÍKÌeÜ !” ÍL” ÍL” ÍL” ÍL” ÍL” ÍL”! ÍL”# ÍL”& ÍL"”( ÍL$”) ÍL%”* ÍL&”+ ÍL'”. ÍL*”1 ÍL-”5 ÍL1”6 ÍL2”> ÍL:”Ì@ ÍL<”ÌA ÍL=”ÌI ÍLÌE”ÌK ÍLÌG”ÌL ÍLÌH”ÌM ÍLÌI”ÌN ÍLÌJ”ÌR ÍLÌN”ÌS ÍLÌO”Ì[ ÍLÌW”Ì] ÍLÌY”Ì^ ÍLÌZ”Ìf ÍLÌb”Ìh ÍLÌd”Ìi ÍLÌeÜ !” ÍM” ÍM” ÍM” ÍM” ÍM” ÍM”% ÍM!”' ÍM#”* ÍM&”, ÍM(”- ÍM)”. ÍM*”/ ÍM+”2 ÍM.”5 ÍM1”9 ÍM5”: ÍM6”ÌD ÍMÌ@”ÌF ÍMÌB”ÌG ÍMÌC”ÌO ÍMÌK”ÌQ ÍMÌM”ÌR ÍMÌN”ÌS ÍMÌO”ÌT ÍMÌP”ÌX ÍMÌT”ÌY ÍMÌU”Ìc ÍMÌ_”Ìe ÍMÌa”Ìf ÍMÌb”Ìn ÍMÌj”Ìp ÍMÌl”Ìq ÍMÌmÜ !” ÍN” ÍN” ÍN” ÍN” ÍN” ÍN”% ÍN!”' ÍN#”* ÍN&”, ÍN(”- ÍN)”. ÍN*”/ ÍN+”2 ÍN.”5 ÍN1”9 ÍN5”: ÍN6”ÌD ÍNÌ@”ÌF ÍNÌB”ÌG ÍNÌC”ÌO ÍNÌK”ÌQ ÍNÌM”ÌR ÍNÌN”ÌS ÍNÌO”ÌT ÍNÌP”ÌX ÍNÌT”ÌY ÍNÌU”Ìc ÍNÌ_”Ìe ÍNÌa”Ìf ÍNÌb”Ìn ÍNÌj”Ìp ÍNÌl”Ìq ÍNÌmÜ ” ÍO” ÍO” ÍO” ÍO” ÍO”  ÍO”% ÍO!”( ÍO$”+ ÍO'”. ÍO*”5 ÍO1”8 ÍO4”; ÍO7”> ÍO:”ÌE ÍOÌA”ÌF ÍOÌB’” ÍP” ÍP•”  
+” 
+#”  
+.”< 
+ÌJ”= 
+ÌK•”  ” !” ,”2 Ì@”3 ÌA•”  ”#  ”& ,”+ 1”, 2•”  ”"  ”% +”+ 1”, 2•”  ”& $”) /”1 7”2 8ÔrH–§version¤file§sources®sourcesContent¥names¨mappingsÀ‘À‘ÀÜ7‘”    ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”  	 ‘”  
+ ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”    ‘”  ! ‘”  " ‘”  # ‘”  $ ‘”  % ‘”  & ‘”  ' ‘”  ( ‘”  ) ‘”  * ‘”  + ‘”  , ‘”  - ‘”  . ‘”  / ‘”  0 ‘”  1 ‘”  2 ‘”  3 ‘”  4 ‘”  5 ‘”  6 ‘”  7 ‘”  8 ‘”  9 ‘”  : ‘”  ; ‘”  < ‘”  = ‘”  > ‘”  ? ‘”  Ì@ ‘”  ÌA ‘”  ÌB ‘”  ÌC ‘”  ÌD ‘”  ÌE ‘”  ÌF ‘”  ÌG ‘”  ÌH ‘”  ÌI ‘”  ÌJ ‘”  ÌK ‘”  ÌL ‘”  ÌM ‘”  ÌN ‘”  ÌO ‘”  ÌP ‘”  ÌQ ‘”  ÌR ‘”  ÌS ‘”  ÌT ‘”  ÌU ‘”  ÌV ‘”  ÌW ‘”  ÌX ‘”  ÌY ‘”  ÌZ ‘”  Ì[ ‘”  Ì\ ‘”  Ì] ‘”  Ì^ ‘”  Ì_ ‘”  Ì` ‘”  Ìa ‘”  Ìb ‘”  Ìc ‘”  Ìd ‘”  Ìe ‘”  Ìf ‘”  Ìg ‘”  Ìh ‘”  Ìi ‘”  Ìj ‘”  Ìk ‘”  Ìl ‘”  Ìm ‘”  Ìn ‘”  Ìo ‘”  Ìp ‘”  Ìq ‘”  Ìr ‘”  Ìs ‘”  Ìt ‘”  Ìu ‘”  Ìv ‘”  Ìw ‘”  Ìx ‘”  Ìy ‘”  Ìz ‘”  Ì{ ‘”  Ì| ‘”  Ì} ‘”  Ì~ ‘”  Ì ‘”  Ì€ ‘”  Ì ‘”  Ì‚ ‘”  Ìƒ ‘”  Ì„ ‘”  Ì… ‘”  Ì† ‘”  Ì‡ ‘”  Ìˆ ‘”  Ì‰ ‘”  ÌŠ ‘”  Ì‹ ‘”  ÌŒ ‘”  Ì ‘”  Ì ‘”  Ì ‘”  Ì ‘”  Ì‘ ‘”  Ì’ ‘”  Ì“ ‘”  Ì” ‘”  Ì• ‘”  Ì– ‘”  Ì— ‘”  Ì˜ ‘”  Ì™ ‘”  Ìš ‘”  Ì› ‘”  Ìœ ‘”  Ì ‘”  Ì ‘”  ÌŸ ‘”  Ì  ‘”  Ì¡ ‘”  Ì¢ ‘”  Ì£ ‘”  Ì¤ ‘”  Ì¥ ‘”  Ì¦ ‘”  Ì§ ‘”  Ì¨ ‘”  Ì© ‘”  Ìª ‘”  Ì« ‘”  Ì¬ ‘”  Ì­ ‘”  Ì® ‘”  Ì¯ ‘”  Ì° ‘”  Ì± ‘”  Ì² ‘”  Ì³ ‘”  Ì´ ‘”  Ìµ ‘”  Ì¶ ‘”  Ì· ‘”  Ì¸ ‘”  Ì¹ ‘”  Ìº ‘”  Ì» ‘”  Ì¼ ‘”  Ì½ ‘”  Ì¾ ‘”  Ì¿ ‘”  ÌÀ ‘”  ÌÁ ‘”  ÌÂ ‘”  ÌÃ ‘”  ÌÄ ‘”  ÌÅ ‘”  ÌÆ ‘”  ÌÇ ‘”  ÌÈ ‘”  ÌÉ ‘”  ÌÊ ‘”  ÌË ‘”  ÌÌ ‘”  ÌÍ ‘”  ÌÎ ‘”  ÌÏ ‘”  ÌĞ ‘”  ÌÑ ‘”  ÌÒ ‘”  ÌÓ ‘”  ÌÔ ‘”  ÌÕ ‘”  ÌÖ ‘”  Ì× ‘”  ÌØ ‘”  ÌÙ ‘”  ÌÚ ‘”  ÌÛ ‘”  ÌÜ ‘”  Ìİ ‘”  ÌŞ ‘”  Ìß ‘”  Ìà ‘”  Ìá ‘”  Ìâ ‘”  Ìã ‘”  Ìä ‘”  Ìå ‘”  Ìæ ‘”  Ìç ‘”  Ìè ‘”  Ìé ‘”  Ìê ‘”  Ìë ‘”  Ìì ‘”  Ìí ‘”  Ìî ‘”  Ìï ‘”  Ìğ ‘”  Ìñ ‘”  Ìò ‘”  Ìó ‘”  Ìô ‘”  Ìõ ‘”  Ìö ‘”  Ì÷ ‘”  Ìø ‘”  Ìù ‘”  Ìú ‘”  Ìû ‘”  Ìü ‘”  Ìı ‘”  Ìş ‘”  Ìÿ ‘”  Í  ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í	 ‘”  Í
+ ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í  ‘”  Í! ‘”  Í" ‘”  Í# ‘”  Í$ ‘”  Í% ‘”  Í& ‘”  Í' ‘”  Í( ‘”  Í) ‘”  Í* ‘”  Í+ ‘”  Í, ‘”  Í- ‘”  Í. ‘”  Í/ ‘”  Í0 ‘”  Í1 ‘”  Í2 ‘”  Í3 ‘”  Í4 ‘”  Í5 ‘”  Í6 ÔrI’§missing¦pluginÃ¦genAbcÂÔ  ÔrJ”²dynamicImportCache¹exportAllDeclarationCache»exportNamedDeclarationCache«importCache‘ÔrK–¤type¥start£end«declarationªspecifiers¦source¶ExportNamedDeclarationÌúÍ4ÔrL–¤type¥start£end¢idªsuperClass¤body°ClassDeclarationÍÍ4ÔrM”¤type¥start£end¤nameªIdentifierÍÍ³CloudAccountServiceÀÔrN”¤type¥start£end¤body©ClassBodyÍÍ4Ü ÔrO˜¤type¥start£end¦static¨computed£key¤kind¥value°MethodDefinitionÍRÍ=ÃÂMªIdentifierÍYÍa¨initAuth¦methodÔrP™¤type¥start£end¢idªexpression©generator¥async¦params¤body²FunctionExpressionÍaÍ=ÀÂÂÂ‘MªIdentifierÍbÍi§contextN®BlockStatementÍkÍ=’ÔrQ–¤type¥start£end¤testªconsequent©alternate«IfStatementÍvÍÀÔrR—¤type¥start£end¦object¨property¨computed¨optional°MemberExpressionÍzÍMªIdentifierÍzÍ³CloudAccountServiceMªIdentifierÍÍ¯authInitializedÂÂN®BlockStatementÍŸÍÀ‘ÔrS”¤type¥start£end¨argument¯ReturnStatementÍ®ÍµÀÀÔrT–¤type¥start£end¥block§handler©finalizer¬TryStatementÍÊÍ6N®BlockStatementÍÎÍ¡–ÔrU•¤type¥start£end¬declarations¤kind³VariableDeclarationÍİÍ1‘ÔrV•¤type¥start£end¢id¤init²VariableDeclaratorÍáÍ0MªIdentifierÍáÍå¤fileÔrW–¤type¥start£end¦callee©arguments¨optional®CallExpressionÍèÍ0R°MemberExpressionÍèÍR°MemberExpressionÍèÍÿMªIdentifierÍèÍï§contextMªIdentifierÍğÍÿ¯resourceManagerÂÂMªIdentifierÍ ÍµgetRawFileContentSyncÂÂ‘ÔrX•¤type¥start£end¥value£raw§LiteralÍÍ/·agconnect-services.json¹'agconnect-services.json'Â£letU³VariableDeclarationÍ?Ín‘V²VariableDeclaratorÍCÍmMªIdentifierÍCÍG¤jsonW®CallExpressionÍJÍmR°MemberExpressionÍJÍkW®CallExpressionÍJÍbR°MemberExpressionÍJÍUMªIdentifierÍJÍP¦bufferMªIdentifierÍQÍU¤fromÂÂ‘R°MemberExpressionÍVÍaMªIdentifierÍVÍZ¤fileMªIdentifierÍ[Ía¦bufferÂÂÂMªIdentifierÍcÍk¨toStringÂÂÂ£letQ«IfStatementÍ|ÍìÔrY–¤type¥start£end¤left¨operator¥right°BinaryExpressionÍ€Í˜R°MemberExpressionÍ€Í’W®CallExpressionÍ€Í‹R°MemberExpressionÍ€Í‰MªIdentifierÍ€Í„¤jsonMªIdentifierÍ…Í‰¤trimÂÂÂMªIdentifierÍŒÍ’¦lengthÂÂ£===X§LiteralÍ—Í˜ ¡0N®BlockStatementÍšÍì‘S®ThrowStatementÍ­ÍİÔrZ•¤type¥start£end¦callee©arguments­NewExpressionÍ³ÍÜMªIdentifierÍ·Í¼¥Error‘X§LiteralÍ½ÍÛÙ$agconnect-services.json å†…å®¹ä¸ºç©ºÙ&'agconnect-services.json å†…å®¹ä¸ºç©º'ÀÔr[”¤type¥start£endªexpression³ExpressionStatementÍúÍW®CallExpressionÍúÍR°MemberExpressionÍúÍMªIdentifierÍúÍş¤authMªIdentifierÍÿÍ¤initÂÂ’MªIdentifierÍÍ§contextMªIdentifierÍÍ¤jsonÂ[³ExpressionStatementÍ!Í]W®CallExpressionÍ!Í\R°MemberExpressionÍ!ÍMMªIdentifierÍ!Í4³CloudAccountServiceMªIdentifierÍ5ÍM¸applyLocalAuthCredentialÂÂ’MªIdentifierÍNÍU§contextMªIdentifierÍWÍ[¤jsonÂ[³ExpressionStatementÍkÍ–Ôr\–¤type¥start£end¨operator¤left¥right´AssignmentExpressionÍkÍ•¡=R°MemberExpressionÍkÍMªIdentifierÍkÍ~³CloudAccountServiceMªIdentifierÍÍ¯authInitializedÂÂX§LiteralÍ‘Í•Ã¤trueÔr]•¤type¥start£end¥param¤body«CatchClauseÍ«Í6MªIdentifierÍ²Í·¥errorN®BlockStatementÍ¹Í6‘S®ThrowStatementÍÈÍ+Z­NewExpressionÍÎÍ*MªIdentifierÍÒÍ×¥Error‘X§LiteralÍØÍ)ÙiAGC Auth åˆå§‹åŒ–å¤±è´¥ï¼šç¼ºå°‘æˆ–æ— æ³•è¯»å– entry/src/main/resources/rawfile/agconnect-services.jsonÙk'AGC Auth åˆå§‹åŒ–å¤±è´¥ï¼šç¼ºå°‘æˆ–æ— æ³•è¯»å– entry/src/main/resources/rawfile/agconnect-services.json'ÀO°MethodDefinitionÍkÍ	¢ÃÂMªIdentifierÍxÍ€¨loadUser¦methodP²FunctionExpressionÍ€Í	¢ÀÂÂÃ‘MªIdentifierÍÍˆ§contextN®BlockStatementÍŠÍ	¢–U³VariableDeclarationÍ•Íê‘V²VariableDeclaratorÍ™ÍéMªIdentifierÍ™Í¥storeS¯AwaitExpressionÍ¡ÍéW®CallExpressionÍ§ÍéR°MemberExpressionÍ§ÍÁMªIdentifierÍ§Í²«preferencesMªIdentifierÍ³ÍÁ®getPreferencesÂÂ’MªIdentifierÍÂÍÉ§contextR°MemberExpressionÍËÍèMªIdentifierÍËÍŞ³CloudAccountServiceMªIdentifierÍßÍè©storeNameÂÂÂ£letU³VariableDeclarationÍôÍ6‘V²VariableDeclaratorÍøÍ5MªIdentifierÍøÍªsavedValueS¯AwaitExpressionÍÍ5W®CallExpressionÍÍ5R°MemberExpressionÍÍMªIdentifierÍÍ¥storeMªIdentifierÍÍ£getÂÂ’R°MemberExpressionÍÍ0MªIdentifierÍÍ(³CloudAccountServiceMªIdentifierÍ)Í0§userKeyÂÂX§LiteralÍ2Í4 ¢''Â£letQ«IfStatementÍ@ÍY±LogicalExpressionÍDÍ{Y°BinaryExpressionÍDÍbÔr^–¤type¥start£end¨operator¦prefix¨argument¯UnaryExpressionÍDÍU¦typeofÃMªIdentifierÍKÍUªsavedValue£===X§LiteralÍZÍb¦string¨'string'¢&&Y°BinaryExpressionÍfÍ{R°MemberExpressionÍfÍwMªIdentifierÍfÍpªsavedValueMªIdentifierÍqÍw¦lengthÂÂ¡>X§LiteralÍzÍ{ ¡0N®BlockStatementÍ}Í‘T¬TryStatementÍŒÍ„N®BlockStatementÍÍ•U³VariableDeclarationÍ£Íí‘V²VariableDeclaratorÍ§ÍìMªIdentifierÍ§Í°©savedUserW®CallExpressionÍ³ÍìR°MemberExpressionÍ³ÍÔMªIdentifierÍ³ÍÆ³CloudAccountServiceMªIdentifierÍÇÍÔ­normalizeUserÂÂ‘W®CallExpressionÍÕÍëR°MemberExpressionÍÕÍßMªIdentifierÍÕÍÙ¤JSONMªIdentifierÍÚÍß¥parseÂÂ‘MªIdentifierÍàÍêªsavedValueÂÂ£letQ«IfStatementÍÿÍyY°BinaryExpressionÍÍ<R°MemberExpressionÍÍMªIdentifierÍÍ©savedUserMªIdentifierÍÍ¨providerÂÂ£!==R°MemberExpressionÍÍ<MªIdentifierÍÍ-³CloudAccountServiceMªIdentifierÍ.Í<®providerHuaweiÂÂN®BlockStatementÍ>Íy‘S¯ReturnStatementÍUÍfMªIdentifierÍ\Íe©savedUserÀU³VariableDeclarationÍ‹ÍÖ‘V²VariableDeclaratorÍÍÕMªIdentifierÍÍ®currentProfileS¯AwaitExpressionÍ ÍÕW®CallExpressionÍ¦ÍÕR°MemberExpressionÍ¦ÍÓMªIdentifierÍ¦Í¹³CloudAccountServiceMªIdentifierÍºÍÓ¹tryLoadCurrentUserProfileÂÂÂ£letQ«IfStatementÍèÍ—Y°BinaryExpressionÍìÍMªIdentifierÍìÍú®currentProfile£!==X§LiteralÍÿÍÀ¤nullN®BlockStatementÍÍ—’[³ExpressionStatementÍÍXS¯AwaitExpressionÍÍWW®CallExpressionÍ"ÍWR°MemberExpressionÍ"Í>MªIdentifierÍ"Í5³CloudAccountServiceMªIdentifierÍ6Í>¨saveUserÂÂ’MªIdentifierÍ?ÍF§contextMªIdentifierÍHÍV®currentProfileÂS¯ReturnStatementÍnÍ„MªIdentifierÍuÍƒ®currentProfileÀQ«IfStatementÍ©ÍY°BinaryExpressionÍ­ÍÈR°MemberExpressionÍ­ÍÄR°MemberExpressionÍ­Í½MªIdentifierÍ­Í¶©savedUserMªIdentifierÍ·Í½¦userIdÂÂMªIdentifierÍ¾ÍÄ¦lengthÂÂ¡>X§LiteralÍÇÍÈ ¡0N®BlockStatementÍÊÍ‘S¯ReturnStatementÍáÍòMªIdentifierÍèÍñ©savedUserÀ]«CatchClauseÍ"Í„MªIdentifierÍ)Í.¥errorN®BlockStatementÍ0Í„‘[³ExpressionStatementÍCÍuS¯AwaitExpressionÍCÍtW®CallExpressionÍIÍtR°MemberExpressionÍIÍkMªIdentifierÍIÍ\³CloudAccountServiceMªIdentifierÍ]Ík®clearSavedUserÂÂ‘MªIdentifierÍlÍs§contextÂÀÀU³VariableDeclarationÍ™Íä‘V²VariableDeclaratorÍÍãMªIdentifierÍÍ«®currentProfileS¯AwaitExpressionÍ®ÍãW®CallExpressionÍ´ÍãR°MemberExpressionÍ´ÍáMªIdentifierÍ´ÍÇ³CloudAccountServiceMªIdentifierÍÈÍá¹tryLoadCurrentUserProfileÂÂÂ£letQ«IfStatementÍîÍ	…Y°BinaryExpressionÍòÍ		MªIdentifierÍòÍ	 ®currentProfile£!==X§LiteralÍ	Í		À¤nullN®BlockStatementÍ	Í	…’[³ExpressionStatementÍ	Í	VS¯AwaitExpressionÍ	Í	UW®CallExpressionÍ	 Í	UR°MemberExpressionÍ	 Í	<MªIdentifierÍ	 Í	3³CloudAccountServiceMªIdentifierÍ	4Í	<¨saveUserÂÂ’MªIdentifierÍ	=Í	D§contextMªIdentifierÍ	FÍ	T®currentProfileÂS¯ReturnStatementÍ	dÍ	zMªIdentifierÍ	kÍ	y®currentProfileÀS¯ReturnStatementÍ	Í	›X§LiteralÍ	–Í	šÀ¤nullO°MethodDefinitionÍ	ÜÍ£ÃÂMªIdentifierÍ	éÍ	ö­loadAuthToken¦methodP²FunctionExpressionÍ	öÍ£ÀÂÂÃ‘MªIdentifierÍ	÷Í	ş§contextN®BlockStatementÍ
+ Í£‘T¬TryStatementÍ
+ÍœN®BlockStatementÍ
+Í`•[³ExpressionStatementÍ
+Í
+DW®CallExpressionÍ
+Í
+CR°MemberExpressionÍ
+Í
+:MªIdentifierÍ
+Í
+1³CloudAccountServiceMªIdentifierÍ
+2Í
+:¨initAuthÂÂ‘MªIdentifierÍ
+;Í
+B§contextÂU³VariableDeclarationÍ
+RÍ
+€‘V²VariableDeclaratorÍ
+VÍ
+MªIdentifierÍ
+VÍ
+a«currentUserS¯AwaitExpressionÍ
+dÍ
+W®CallExpressionÍ
+jÍ
+R°MemberExpressionÍ
+jÍ
+}MªIdentifierÍ
+jÍ
+n¤authMªIdentifierÍ
+oÍ
+}®getCurrentUserÂÂÂ£letQ«IfStatementÍ
+Í
+ÔY°BinaryExpressionÍ
+’Í
+¦MªIdentifierÍ
+’Í
+«currentUser£===X§LiteralÍ
+¢Í
+¦À¤nullN®BlockStatementÍ
+¨Í
+Ô‘S¯ReturnStatementÍ
+»Í
+ÅX§LiteralÍ
+ÂÍ
+Ä ¢''ÀU³VariableDeclarationÍ
+âÍ‘V²VariableDeclaratorÍ
+æÍMªIdentifierÍ
+æÍ
+ë¥tokenS¯AwaitExpressionÍ
+îÍW®CallExpressionÍ
+ôÍR°MemberExpressionÍ
+ôÍMªIdentifierÍ
+ôÍ
+ÿ«currentUserMªIdentifierÍ Í¨getTokenÂÂ‘X§LiteralÍ	ÍÂ¥falseÂ£letS¯ReturnStatementÍÍUW®CallExpressionÍ%ÍTR°MemberExpressionÍ%ÍAMªIdentifierÍ%Í8³CloudAccountServiceMªIdentifierÍ9ÍA¨safeTextÂÂ‘W®CallExpressionÍBÍSR°MemberExpressionÍBÍQMªIdentifierÍBÍG¥tokenMªIdentifierÍHÍQ©getStringÂÂÂÂ]«CatchClauseÍjÍœMªIdentifierÍqÍv¥errorN®BlockStatementÍxÍœ‘S¯ReturnStatementÍ‡Í‘X§LiteralÍÍ ¢''ÀO°MethodDefinitionÍáÍÔÃÂMªIdentifierÍîÍ´signInWithLocalTrial¦methodP²FunctionExpressionÍÍÔÀÂÂÃ‘MªIdentifierÍÍ
+§contextN®BlockStatementÍÍÔ”U³VariableDeclarationÍÍF‘V²VariableDeclaratorÍÍEMªIdentifierÍÍ"§nowTextW®CallExpressionÍ%ÍER°MemberExpressionÍ%ÍCMªIdentifierÍ%Í8³CloudAccountServiceMªIdentifierÍ9ÍCªgetNowTextÂÂÂ£letU³VariableDeclarationÍPÍ{‘V²VariableDeclaratorÍTÍzMªIdentifierÍTÍX¤userÔr_”¤type¥start£endªproperties°ObjectExpressionÍ[Íz˜Ôr`™¤type¥start£end¦method©shorthand¨computed£key¥value¤kind¨PropertyÍjÍ„ÂÂÂMªIdentifierÍjÍp¦userIdX§LiteralÍrÍ„°local-trial-user²'local-trial-user'¤init`¨PropertyÍ“Í¦ÂÂÂMªIdentifierÍ“Í«displayNameX§LiteralÍ Í¦¬æœ¬æœºç”¨æˆ·®'æœ¬æœºç”¨æˆ·'¤init`¨PropertyÍµÍåÂÂÂMªIdentifierÍµÍ½¨providerR°MemberExpressionÍ¿ÍåMªIdentifierÍ¿ÍÒ³CloudAccountServiceMªIdentifierÍÓÍå²providerLocalTrialÂÂ¤init`¨PropertyÍôÍşÂÂÂMªIdentifierÍôÍú¦openIdX§LiteralÍüÍş ¢''¤init`¨PropertyÍÍÂÂÂMªIdentifierÍÍ§unionIdX§LiteralÍÍ ¢''¤init`¨PropertyÍ'Í4ÂÂÂMªIdentifierÍ'Í0©authTokenX§LiteralÍ2Í4 ¢''¤init`¨PropertyÍCÍPÂÂÂMªIdentifierÍCÍL©avatarUrlX§LiteralÍNÍP ¢''¤init`¨PropertyÍ_ÍoÂÂÂMªIdentifierÍ_Íf§loginAtMªIdentifierÍhÍo§nowText¤init£let[³ExpressionStatementÍ…Í·S¯AwaitExpressionÍ…Í¶W®CallExpressionÍ‹Í¶R°MemberExpressionÍ‹Í§MªIdentifierÍ‹Í³CloudAccountServiceMªIdentifierÍŸÍ§¨saveUserÂÂ’MªIdentifierÍ¨Í¯§contextMªIdentifierÍ±Íµ¤userÂS¯ReturnStatementÍÁÍÍMªIdentifierÍÈÍÌ¤userO°MethodDefinitionÍÍ>ÃÂMªIdentifierÍÍ3·signInWithHuaweiAccount¦methodP²FunctionExpressionÍ3Í>ÀÂÂÃ‘MªIdentifierÍ4Í;§contextN®BlockStatementÍ=Í>–[³ExpressionStatementÍHÍnW®CallExpressionÍHÍmR°MemberExpressionÍHÍdMªIdentifierÍHÍ[³CloudAccountServiceMªIdentifierÍ\Íd¨initAuthÂÂ‘MªIdentifierÍeÍl§contextÂ[³ExpressionStatementÍxÍ©W®CallExpressionÍxÍ¨R°MemberExpressionÍxÍŸMªIdentifierÍxÍ‹³CloudAccountServiceMªIdentifierÍŒÍŸ³checkAuthConfigFileÂÂ‘MªIdentifierÍ Í§§contextÂU³VariableDeclarationÍ³Íş‘V²VariableDeclaratorÍ·ÍıMªIdentifierÍ·ÍÅ®currentProfileS¯AwaitExpressionÍÈÍıW®CallExpressionÍÎÍıR°MemberExpressionÍÎÍûMªIdentifierÍÎÍá³CloudAccountServiceMªIdentifierÍâÍû¹tryLoadCurrentUserProfileÂÂÂ£letQ«IfStatementÍÍŸY°BinaryExpressionÍÍ#MªIdentifierÍÍ®currentProfile£!==X§LiteralÍÍ#À¤nullN®BlockStatementÍ%ÍŸ’[³ExpressionStatementÍ4ÍpS¯AwaitExpressionÍ4ÍoW®CallExpressionÍ:ÍoR°MemberExpressionÍ:ÍVMªIdentifierÍ:ÍM³CloudAccountServiceMªIdentifierÍNÍV¨saveUserÂÂ’MªIdentifierÍWÍ^§contextMªIdentifierÍ`Ín®currentProfileÂS¯ReturnStatementÍ~Í”MªIdentifierÍ…Í“®currentProfileÀU³VariableDeclarationÍ©Íé‘V²VariableDeclaratorÍ­ÍèMªIdentifierÍ­Í¸«signInParamW®CallExpressionÍ»ÍèR°MemberExpressionÍ»ÍæMªIdentifierÍ»ÍÎ³CloudAccountServiceMªIdentifierÍÏÍæ·createHuaweiSignInParamÂÂÂ£letT¬TryStatementÍóÍ7N®BlockStatementÍ÷Í­“U³VariableDeclarationÍÍH‘V²VariableDeclaratorÍ
+ÍGMªIdentifierÍ
+Í¤userS¯AwaitExpressionÍÍGW®CallExpressionÍÍGR°MemberExpressionÍÍ:MªIdentifierÍÍ*³CloudAccountServiceMªIdentifierÍ+Í:¯signInWithParamÂÂ‘MªIdentifierÍ;ÍF«signInParamÂ£let[³ExpressionStatementÍVÍˆS¯AwaitExpressionÍVÍ‡W®CallExpressionÍ\Í‡R°MemberExpressionÍ\ÍxMªIdentifierÍ\Ío³CloudAccountServiceMªIdentifierÍpÍx¨saveUserÂÂ’MªIdentifierÍyÍ€§contextMªIdentifierÍ‚Í†¤userÂS¯ReturnStatementÍ–Í¢MªIdentifierÍÍ¡¤user]«CatchClauseÍ·Í7MªIdentifierÍ¾ÍÃ¥errorN®BlockStatementÍÅÍ7•Q«IfStatementÍÔÍ:^¯UnaryExpressionÍØÍ
+¡!ÃW®CallExpressionÍÙÍ
+R°MemberExpressionÍÙÍMªIdentifierÍÙÍì³CloudAccountServiceMªIdentifierÍíÍ¶isAlreadySignedInErrorÂÂ‘MªIdentifierÍÍ	¥errorÂN®BlockStatementÍÍ:‘S®ThrowStatementÍÍ+MªIdentifierÍ%Í*¥errorÀ[³ExpressionStatementÍHÍsS¯AwaitExpressionÍHÍrW®CallExpressionÍNÍrR°MemberExpressionÍNÍiMªIdentifierÍNÍa³CloudAccountServiceMªIdentifierÍbÍi§signOutÂÂ‘MªIdentifierÍjÍq§contextÂU³VariableDeclarationÍÍÈ‘V²VariableDeclaratorÍ…ÍÇMªIdentifierÍ…Í©retryUserS¯AwaitExpressionÍ‘ÍÇW®CallExpressionÍ—ÍÇR°MemberExpressionÍ—ÍºMªIdentifierÍ—Íª³CloudAccountServiceMªIdentifierÍ«Íº¯signInWithParamÂÂ‘MªIdentifierÍ»ÍÆ«signInParamÂ£let[³ExpressionStatementÍÖÍS¯AwaitExpressionÍÖÍW®CallExpressionÍÜÍR°MemberExpressionÍÜÍøMªIdentifierÍÜÍï³CloudAccountServiceMªIdentifierÍğÍø¨saveUserÂÂ’MªIdentifierÍùÍ §contextMªIdentifierÍÍ©retryUserÂS¯ReturnStatementÍÍ,MªIdentifierÍ"Í+©retryUserÀO°MethodDefinitionÍdÍ'ÃÂMªIdentifierÍqÍx§signOut¦methodP²FunctionExpressionÍxÍ'ÀÂÂÃ‘MªIdentifierÍyÍ€§contextN®BlockStatementÍ‚Í'’T¬TryStatementÍÍäN®BlockStatementÍ‘ÍÀ‘[³ExpressionStatementÍ ÍµS¯AwaitExpressionÍ Í´W®CallExpressionÍ¦Í´R°MemberExpressionÍ¦Í²MªIdentifierÍ¦Íª¤authMªIdentifierÍ«Í²§signOutÂÂÂ]«CatchClauseÍÊÍäMªIdentifierÍÑÍÖ¥errorN®BlockStatementÍØÍäÀ[³ExpressionStatementÍîÍ S¯AwaitExpressionÍîÍW®CallExpressionÍôÍR°MemberExpressionÍôÍMªIdentifierÍôÍ³CloudAccountServiceMªIdentifierÍÍ®clearSavedUserÂÂ‘MªIdentifierÍÍ§contextÂO°MethodDefinitionÍiÍ´ÃÂMªIdentifierÍvÍ¹tryLoadCurrentUserProfile¦methodP²FunctionExpressionÍÍ´ÀÂÂÃN®BlockStatementÍ’Í´’T¬TryStatementÍÍ—N®BlockStatementÍ¡Ís’U³VariableDeclarationÍ°ÍŞ‘V²VariableDeclaratorÍ´ÍİMªIdentifierÍ´Í¿«currentUserS¯AwaitExpressionÍÂÍİW®CallExpressionÍÈÍİR°MemberExpressionÍÈÍÛMªIdentifierÍÈÍÌ¤authMªIdentifierÍÍÍÛ®getCurrentUserÂÂÂ£letQ«IfStatementÍìÍhY°BinaryExpressionÍğÍMªIdentifierÍğÍû«currentUser£!==X§LiteralÍ ÍÀ¤nullN®BlockStatementÍÍh‘S¯ReturnStatementÍÍYS¯AwaitExpressionÍ ÍXW®CallExpressionÍ&ÍXR°MemberExpressionÍ&ÍKMªIdentifierÍ&Í9³CloudAccountServiceMªIdentifierÍ:ÍK±createUserProfileÂÂ‘MªIdentifierÍLÍW«currentUserÂÀ]«CatchClauseÍ}Í—MªIdentifierÍ„Í‰¥errorN®BlockStatementÍ‹Í—ÀS¯ReturnStatementÍ¡Í­X§LiteralÍ¨Í¬À¤nullO°MethodDefinitionÍİÍÀÃÂMªIdentifierÍêÍù¯signInWithParam¦methodP²FunctionExpressionÍùÍÀÀÂÂÃ‘MªIdentifierÍúÍ«signInParamN®BlockStatementÍÍÀ“U³VariableDeclarationÍÍD‘V²VariableDeclaratorÍÍCMªIdentifierÍÍ"¬signInResultS¯AwaitExpressionÍ%ÍCW®CallExpressionÍ+ÍCR°MemberExpressionÍ+Í6MªIdentifierÍ+Í/¤authMªIdentifierÍ0Í6¦signInÂÂ‘MªIdentifierÍ7ÍB«signInParamÂ£letU³VariableDeclarationÍNÍs‘V²VariableDeclaratorÍRÍrMªIdentifierÍRÍY§agcUserW®CallExpressionÍ\ÍrR°MemberExpressionÍ\ÍpMªIdentifierÍ\Íh¬signInResultMªIdentifierÍiÍp§getUserÂÂÂ£letS¯ReturnStatementÍ}Í¹S¯AwaitExpressionÍ„Í¸W®CallExpressionÍŠÍ¸R°MemberExpressionÍŠÍ¯MªIdentifierÍŠÍ³CloudAccountServiceMªIdentifierÍÍ¯±createUserProfileÂÂ‘MªIdentifierÍ°Í·§agcUserÂO°MethodDefinitionÍÍ'ÃÂMªIdentifierÍÍ6¸applyLocalAuthCredential¦methodP²FunctionExpressionÍ6Í'ÀÂÂÂ’MªIdentifierÍ7Í>§contextMªIdentifierÍ@ÍG§agcJsonN®BlockStatementÍIÍ'›U³VariableDeclarationÍTÍu‘V²VariableDeclaratorÍXÍtMªIdentifierÍXÍ^¦configW®CallExpressionÍaÍtR°MemberExpressionÍaÍkMªIdentifierÍaÍe¤JSONMªIdentifierÍfÍk¥parseÂÂ‘MªIdentifierÍlÍs§agcJsonÂ£letU³VariableDeclarationÍÍÊ‘V²VariableDeclaratorÍƒÍÉMªIdentifierÍƒÍ’¯localCredentialW®CallExpressionÍ•ÍÉR°MemberExpressionÍ•ÍÀMªIdentifierÍ•Í¨³CloudAccountServiceMªIdentifierÍ©ÍÀ·loadLocalAuthCredentialÂÂ‘MªIdentifierÍÁÍÈ§contextÂ£letU³VariableDeclarationÍÔÍ‘V²VariableDeclaratorÍØÍMªIdentifierÍØÍà¨clientIdW®CallExpressionÍãÍR°MemberExpressionÍãÍÿMªIdentifierÍãÍö³CloudAccountServiceMªIdentifierÍ÷Íÿ¨safeTextÂÂ‘R°MemberExpressionÍ ÍMªIdentifierÍ Í¯localCredentialMªIdentifierÍÍ¨clientIdÂÂÂ£letQ«IfStatementÍ$ÍšY°BinaryExpressionÍ(Í=R°MemberExpressionÍ(Í7MªIdentifierÍ(Í0¨clientIdMªIdentifierÍ1Í7¦lengthÂÂ£===X§LiteralÍ<Í= ¡0N®BlockStatementÍ?Íš‘[³ExpressionStatementÍNÍ\´AssignmentExpressionÍNÍ¡=MªIdentifierÍNÍV¨clientIdW®CallExpressionÍYÍR°MemberExpressionÍYÍuMªIdentifierÍYÍl³CloudAccountServiceMªIdentifierÍmÍu¨safeTextÂÂ‘R°MemberExpressionÍvÍR°MemberExpressionÍvÍƒMªIdentifierÍvÍ|¦configMªIdentifierÍ}Íƒ¦clientÂÂMªIdentifierÍ„Í©client_idÂÂÂÀQ«IfStatementÍ¤Í Y°BinaryExpressionÍ¨Í½R°MemberExpressionÍ¨Í·MªIdentifierÍ¨Í°¨clientIdMªIdentifierÍ±Í·¦lengthÂÂ£===X§LiteralÍ¼Í½ ¡0N®BlockStatementÍ¿Í ‘[³ExpressionStatementÍÎÍ\´AssignmentExpressionÍÎÍ¡=MªIdentifierÍÎÍÖ¨clientIdW®CallExpressionÍÙÍR°MemberExpressionÍÙÍõMªIdentifierÍÙÍì³CloudAccountServiceMªIdentifierÍíÍõ¨safeTextÂÂ‘R°MemberExpressionÍöÍR°MemberExpressionÍöÍ	MªIdentifierÍöÍü¦configMªIdentifierÍıÍ	¬oauth_clientÂÂMªIdentifierÍ
+Í©client_idÂÂÂÀQ«IfStatementÍ*ÍxY°BinaryExpressionÍ.ÍAR°MemberExpressionÍ.Í=MªIdentifierÍ.Í6¨clientIdMªIdentifierÍ7Í=¦lengthÂÂ¡>X§LiteralÍ@ÍA ¡0N®BlockStatementÍCÍx‘[³ExpressionStatementÍRÍmW®CallExpressionÍRÍlR°MemberExpressionÍRÍbMªIdentifierÍRÍV¤authMªIdentifierÍWÍb«setClientIdÂÂ‘MªIdentifierÍcÍk¨clientIdÂÀU³VariableDeclarationÍ‚ÍÏ‘V²VariableDeclaratorÍ†ÍÎMªIdentifierÍ†Í’¬clientSecretW®CallExpressionÍ•ÍÎR°MemberExpressionÍ•Í±MªIdentifierÍ•Í¨³CloudAccountServiceMªIdentifierÍ©Í±¨safeTextÂÂ‘R°MemberExpressionÍ²ÍÍR°MemberExpressionÍ²Í¿MªIdentifierÍ²Í¸¦configMªIdentifierÍ¹Í¿¦clientÂÂMªIdentifierÍÀÍÍ­client_secretÂÂÂ£letU³VariableDeclarationÍÙÍ‘V²VariableDeclaratorÍİÍMªIdentifierÍİÍé¬secretSourceX§LiteralÍìÍ·agconnect-services.json¹'agconnect-services.json'£letQ«IfStatementÍÍÍY°BinaryExpressionÍÍ-R°MemberExpressionÍÍ'MªIdentifierÍÍ ¬clientSecretMªIdentifierÍ!Í'¦lengthÂÂ£===X§LiteralÍ,Í- ¡0N®BlockStatementÍ/ÍÍ’[³ExpressionStatementÍ>Íˆ\´AssignmentExpressionÍ>Í‡¡=MªIdentifierÍ>ÍJ¬clientSecretW®CallExpressionÍMÍ‡R°MemberExpressionÍMÍiMªIdentifierÍMÍ`³CloudAccountServiceMªIdentifierÍaÍi¨safeTextÂÂ‘R°MemberExpressionÍjÍ†MªIdentifierÍjÍy¯localCredentialMªIdentifierÍzÍ†¬clientSecretÂÂÂ[³ExpressionStatementÍ–ÍÂ\´AssignmentExpressionÍ–ÍÁ¡=MªIdentifierÍ–Í¢¬secretSourceX§LiteralÍ¥ÍÁºagconnect-auth-secret.json¼'agconnect-auth-secret.json'ÀQ«IfStatementÍ×Í1Y°BinaryExpressionÍÛÍòR°MemberExpressionÍÛÍîMªIdentifierÍÛÍç¬clientSecretMªIdentifierÍèÍî¦lengthÂÂ¡>X§LiteralÍñÍò ¡0N®BlockStatementÍôÍ1‘[³ExpressionStatementÍÍ&W®CallExpressionÍÍ%R°MemberExpressionÍÍMªIdentifierÍÍ¤authMªIdentifierÍÍ¯setClientSecretÂÂ‘MªIdentifierÍÍ$¬clientSecretÂÀ[³ExpressionStatementÍ;Í W®CallExpressionÍ;ÍR°MemberExpressionÍ;ÍEMªIdentifierÍ;Í@¥hilogMªIdentifierÍAÍE¤infoÂÂ–X§LiteralÍFÍL ¦0x0000X§LiteralÍNÍ\¬XiaoyuLedger®'XiaoyuLedger'X§LiteralÍ^ÍÆÙfAGC auth credential: clientIdLength=%{public}d, clientSecretLength=%{public}d, secretSource=%{public}sÙh'AGC auth credential: clientIdLength=%{public}d, clientSecretLength=%{public}d, secretSource=%{public}s'R°MemberExpressionÍÈÍ×MªIdentifierÍÈÍĞ¨clientIdMªIdentifierÍÑÍ×¦lengthÂÂR°MemberExpressionÍÙÍìMªIdentifierÍÙÍå¬clientSecretMªIdentifierÍæÍì¦lengthÂÂQµConditionalExpressionÍîÍY°BinaryExpressionÍîÍR°MemberExpressionÍîÍMªIdentifierÍîÍú¬clientSecretMªIdentifierÍûÍ¦lengthÂÂ¡>X§LiteralÍÍ ¡0MªIdentifierÍÍ¬secretSourceX§LiteralÍÍ¥empty§'empty'ÂO°MethodDefinitionÍvÍÃÂMªIdentifierÍ}Í”·loadLocalAuthCredential¦methodP²FunctionExpressionÍ”ÍÀÂÂÂ‘MªIdentifierÍ•Íœ§contextN®BlockStatementÍÍ‘T¬TryStatementÍ©ÍN®BlockStatementÍ­Í“U³VariableDeclarationÍ¼Í‘V²VariableDeclaratorÍÀÍMªIdentifierÍÀÍÄ¤fileW®CallExpressionÍÇÍR°MemberExpressionÍÇÍôR°MemberExpressionÍÇÍŞMªIdentifierÍÇÍÎ§contextMªIdentifierÍÏÍŞ¯resourceManagerÂÂMªIdentifierÍßÍôµgetRawFileContentSyncÂÂ‘X§LiteralÍõÍºagconnect-auth-secret.json¼'agconnect-auth-secret.json'Â£letU³VariableDeclarationÍ!ÍP‘V²VariableDeclaratorÍ%ÍOMªIdentifierÍ%Í)¤jsonW®CallExpressionÍ,ÍOR°MemberExpressionÍ,ÍMW®CallExpressionÍ,ÍDR°MemberExpressionÍ,Í7MªIdentifierÍ,Í2¦bufferMªIdentifierÍ3Í7¤fromÂÂ‘R°MemberExpressionÍ8ÍCMªIdentifierÍ8Í<¤fileMªIdentifierÍ=ÍC¦bufferÂÂÂMªIdentifierÍEÍM¨toStringÂÂÂ£letS¯ReturnStatementÍ^ÍvW®CallExpressionÍeÍuR°MemberExpressionÍeÍoMªIdentifierÍeÍi¤JSONMªIdentifierÍjÍo¥parseÂÂ‘MªIdentifierÍpÍt¤jsonÂ]«CatchClauseÍ‹ÍMªIdentifierÍ’Í—¥errorN®BlockStatementÍ™Í‘S¯ReturnStatementÍ¨Í_°ObjectExpressionÍ¯Í ’`¨PropertyÍÂÍÎÂÂÂMªIdentifierÍÂÍÊ¨clientIdX§LiteralÍÌÍÎ ¢''¤init`¨PropertyÍáÍñÂÂÂMªIdentifierÍáÍí¬clientSecretX§LiteralÍïÍñ ¢''¤initÀO°MethodDefinitionÍNÍ"¼ÃÂMªIdentifierÍUÍh³checkAuthConfigFile¦methodP²FunctionExpressionÍhÍ"¼ÀÂÂÂ‘MªIdentifierÍiÍp§contextN®BlockStatementÍrÍ"¼‘T¬TryStatementÍ}Í"µN®BlockStatementÍÍ! œU³VariableDeclarationÍÍä‘V²VariableDeclaratorÍ”ÍãMªIdentifierÍ”Í˜¤fileW®CallExpressionÍ›ÍãR°MemberExpressionÍ›ÍÈR°MemberExpressionÍ›Í²MªIdentifierÍ›Í¢§contextMªIdentifierÍ£Í²¯resourceManagerÂÂMªIdentifierÍ³ÍÈµgetRawFileContentSyncÂÂ‘X§LiteralÍÉÍâ·agconnect-services.json¹'agconnect-services.json'Â£letU³VariableDeclarationÍòÍ!‘V²VariableDeclaratorÍöÍ MªIdentifierÍöÍú¤jsonW®CallExpressionÍıÍ R°MemberExpressionÍıÍW®CallExpressionÍıÍR°MemberExpressionÍıÍMªIdentifierÍıÍ¦bufferMªIdentifierÍÍ¤fromÂÂ‘R°MemberExpressionÍ	ÍMªIdentifierÍ	Í¤fileMªIdentifierÍÍ¦bufferÂÂÂMªIdentifierÍÍ¨toStringÂÂÂ£letU³VariableDeclarationÍ/ÍM‘V²VariableDeclaratorÍ3ÍLMªIdentifierÍ3Í9¦configW®CallExpressionÍ<ÍLR°MemberExpressionÍ<ÍFMªIdentifierÍ<Í@¤JSONMªIdentifierÍAÍF¥parseÂÂ‘MªIdentifierÍGÍK¤jsonÂ£letU³VariableDeclarationÍ[Ív‘V²VariableDeclaratorÍ_ÍuMªIdentifierÍ_Íe¦clientR°MemberExpressionÍhÍuMªIdentifierÍhÍn¦configMªIdentifierÍoÍu¦clientÂÂ£letU³VariableDeclarationÍ„Íª‘V²VariableDeclaratorÍˆÍ©MªIdentifierÍˆÍ“«oauthClientR°MemberExpressionÍ–Í©MªIdentifierÍ–Íœ¦configMªIdentifierÍÍ©¬oauth_clientÂÂ£letU³VariableDeclarationÍ¸ÍÏ‘V²VariableDeclaratorÍ¼ÍÎMªIdentifierÍ¼ÍÀ¤codeR°MemberExpressionÍÃÍÎMªIdentifierÍÃÍÉ¦configMªIdentifierÍÊÍÎ¤codeÂÂ£letU³VariableDeclarationÍİÍ‘V²VariableDeclaratorÍáÍMªIdentifierÍáÍê©productIdW®CallExpressionÍíÍR°MemberExpressionÍíÍ	MªIdentifierÍíÍ ³CloudAccountServiceMªIdentifierÍÍ	¨safeTextÂÂ‘R°MemberExpressionÍ
+ÍMªIdentifierÍ
+Í¦clientMªIdentifierÍÍªproduct_idÂÂÂ£letU³VariableDeclarationÍ+Ío‘V²VariableDeclaratorÍ/ÍnMªIdentifierÍ/Í:«packageNameW®CallExpressionÍ=ÍnR°MemberExpressionÍ=ÍYMªIdentifierÍ=ÍP³CloudAccountServiceMªIdentifierÍQÍY¨safeTextÂÂ‘R°MemberExpressionÍZÍmMªIdentifierÍZÍ`¦clientMªIdentifierÍaÍm¬package_nameÂÂÂ£letU³VariableDeclarationÍ}ÍÀ‘V²VariableDeclaratorÍÍ¿MªIdentifierÍÍ‰¨clientIdW®CallExpressionÍŒÍ¿R°MemberExpressionÍŒÍ¨MªIdentifierÍŒÍŸ³CloudAccountServiceMªIdentifierÍ Í¨¨safeTextÂÂ‘R°MemberExpressionÍ©Í¾MªIdentifierÍ©Í´«oauthClientMªIdentifierÍµÍ¾©client_idÂÂÂ£letU³VariableDeclarationÍÎÍ ‘V²VariableDeclaratorÍÒÍ 
+MªIdentifierÍÒÍÛ©codeCountW®CallExpressionÍŞÍ 
+R°MemberExpressionÍŞÍ MªIdentifierÍŞÍñ³CloudAccountServiceMªIdentifierÍòÍ ²countAgcCodeFieldsÂÂ‘MªIdentifierÍ Í 	¤codeÂ£let[³ExpressionStatementÍ Í ÚW®CallExpressionÍ Í ÙR°MemberExpressionÍ Í #MªIdentifierÍ Í ¥hilogMªIdentifierÍ Í #¤infoÂÂ—X§LiteralÍ $Í * ¦0x0000X§LiteralÍ ,Í :¬XiaoyuLedger®'XiaoyuLedger'X§LiteralÍ <Í «ÙmAGC auth config file: productId=%{public}s, packageName=%{public}s, clientId=%{public}s, codeCount=%{public}dÙo'AGC auth config file: productId=%{public}s, packageName=%{public}s, clientId=%{public}s, codeCount=%{public}d'MªIdentifierÍ ­Í ¶©productIdMªIdentifierÍ ¸Í Ã«packageNameMªIdentifierÍ ÅÍ Í¨clientIdMªIdentifierÍ ÏÍ Ø©codeCountÂQ«IfStatementÍ èÍ!•Y±LogicalExpressionÍ ìÍ!IY±LogicalExpressionÍ ìÍ!7Y±LogicalExpressionÍ ìÍ!Y°BinaryExpressionÍ ìÍ!R°MemberExpressionÍ ìÍ üMªIdentifierÍ ìÍ õ©productIdMªIdentifierÍ öÍ ü¦lengthÂÂ£===X§LiteralÍ!Í! ¡0¢||Y°BinaryExpressionÍ!Í!R°MemberExpressionÍ!Í!MªIdentifierÍ!Í!«packageNameMªIdentifierÍ!Í!¦lengthÂÂ£===X§LiteralÍ!Í! ¡0¢||Y°BinaryExpressionÍ!"Í!7R°MemberExpressionÍ!"Í!1MªIdentifierÍ!"Í!*¨clientIdMªIdentifierÍ!+Í!1¦lengthÂÂ£===X§LiteralÍ!6Í!7 ¡0¢||Y°BinaryExpressionÍ!;Í!IMªIdentifierÍ!;Í!D©codeCount¢<=X§LiteralÍ!HÍ!I ¡0N®BlockStatementÍ!KÍ!•‘S®ThrowStatementÍ!^Í!†Z­NewExpressionÍ!dÍ!…MªIdentifierÍ!hÍ!m¥Error‘X§LiteralÍ!nÍ!„Ù*AGC Auth é…ç½®æ–‡ä»¶å…³é”®å­—æ®µä¸å®Œæ•´Ù,'AGC Auth é…ç½®æ–‡ä»¶å…³é”®å­—æ®µä¸å®Œæ•´'À]«CatchClauseÍ!ªÍ"µMªIdentifierÍ!±Í!¶¥errorN®BlockStatementÍ!¸Í"µ“U³VariableDeclarationÍ!ÇÍ" ‘V²VariableDeclaratorÍ!ËÍ!ÿMªIdentifierÍ!ËÍ!Ò§messageW®CallExpressionÍ!ÕÍ!ÿR°MemberExpressionÍ!ÕÍ!øMªIdentifierÍ!ÕÍ!è³CloudAccountServiceMªIdentifierÍ!éÍ!ø¯getErrorMessageÂÂ‘MªIdentifierÍ!ùÍ!ş¥errorÂ£let[³ExpressionStatementÍ"Í"lW®CallExpressionÍ"Í"kR°MemberExpressionÍ"Í"MªIdentifierÍ"Í"¥hilogMªIdentifierÍ"Í"¥errorÂÂ”X§LiteralÍ"Í"  ¦0x0000X§LiteralÍ""Í"0¬XiaoyuLedger®'XiaoyuLedger'X§LiteralÍ"2Í"aÙ-AGC auth config file check failed: %{public}sÙ/'AGC auth config file check failed: %{public}s'MªIdentifierÍ"cÍ"j§messageÂS®ThrowStatementÍ"zÍ"ªZ­NewExpressionÍ"€Í"©MªIdentifierÍ"„Í"‰¥Error‘Y°BinaryExpressionÍ"ŠÍ"¨X§LiteralÍ"ŠÍ"Ù$AGC Auth é…ç½®æ–‡ä»¶æ£€æŸ¥å¤±è´¥ï¼šÙ&'AGC Auth é…ç½®æ–‡ä»¶æ£€æŸ¥å¤±è´¥ï¼š'¡+MªIdentifierÍ"¡Í"¨§messageÀO°MethodDefinitionÍ"òÍ$İÃÂMªIdentifierÍ"ùÍ#²countAgcCodeFields¦methodP²FunctionExpressionÍ#Í$İÀÂÂÂ‘MªIdentifierÍ#Í#¤codeN®BlockStatementÍ#Í$İ–U³VariableDeclarationÍ#Í#+‘V²VariableDeclaratorÍ#!Í#*MªIdentifierÍ#!Í#&¥countX§LiteralÍ#)Í#* ¡0£letQ«IfStatementÍ#5Í#Y°BinaryExpressionÍ#9Í#lR°MemberExpressionÍ#9Í#hW®CallExpressionÍ#9Í#aR°MemberExpressionÍ#9Í#UMªIdentifierÍ#9Í#L³CloudAccountServiceMªIdentifierÍ#MÍ#U¨safeTextÂÂ‘R°MemberExpressionÍ#VÍ#`MªIdentifierÍ#VÍ#Z¤codeMªIdentifierÍ#[Í#`¥code1ÂÂÂMªIdentifierÍ#bÍ#h¦lengthÂÂ¡>X§LiteralÍ#kÍ#l ¡0N®BlockStatementÍ#nÍ#‘[³ExpressionStatementÍ#}Í#…^°UpdateExpressionÍ#}Í#„¢++ÂMªIdentifierÍ#}Í#‚¥countÀQ«IfStatementÍ#šÍ#õY°BinaryExpressionÍ#Í#ÑR°MemberExpressionÍ#Í#ÍW®CallExpressionÍ#Í#ÆR°MemberExpressionÍ#Í#ºMªIdentifierÍ#Í#±³CloudAccountServiceMªIdentifierÍ#²Í#º¨safeTextÂÂ‘R°MemberExpressionÍ#»Í#ÅMªIdentifierÍ#»Í#¿¤codeMªIdentifierÍ#ÀÍ#Å¥code2ÂÂÂMªIdentifierÍ#ÇÍ#Í¦lengthÂÂ¡>X§LiteralÍ#ĞÍ#Ñ ¡0N®BlockStatementÍ#ÓÍ#õ‘[³ExpressionStatementÍ#âÍ#ê^°UpdateExpressionÍ#âÍ#é¢++ÂMªIdentifierÍ#âÍ#ç¥countÀQ«IfStatementÍ#ÿÍ$ZY°BinaryExpressionÍ$Í$6R°MemberExpressionÍ$Í$2W®CallExpressionÍ$Í$+R°MemberExpressionÍ$Í$MªIdentifierÍ$Í$³CloudAccountServiceMªIdentifierÍ$Í$¨safeTextÂÂ‘R°MemberExpressionÍ$ Í$*MªIdentifierÍ$ Í$$¤codeMªIdentifierÍ$%Í$*¥code3ÂÂÂMªIdentifierÍ$,Í$2¦lengthÂÂ¡>X§LiteralÍ$5Í$6 ¡0N®BlockStatementÍ$8Í$Z‘[³ExpressionStatementÍ$GÍ$O^°UpdateExpressionÍ$GÍ$N¢++ÂMªIdentifierÍ$GÍ$L¥countÀQ«IfStatementÍ$dÍ$¿Y°BinaryExpressionÍ$hÍ$›R°MemberExpressionÍ$hÍ$—W®CallExpressionÍ$hÍ$R°MemberExpressionÍ$hÍ$„MªIdentifierÍ$hÍ${³CloudAccountServiceMªIdentifierÍ$|Í$„¨safeTextÂÂ‘R°MemberExpressionÍ$…Í$MªIdentifierÍ$…Í$‰¤codeMªIdentifierÍ$ŠÍ$¥code4ÂÂÂMªIdentifierÍ$‘Í$—¦lengthÂÂ¡>X§LiteralÍ$šÍ$› ¡0N®BlockStatementÍ$Í$¿‘[³ExpressionStatementÍ$¬Í$´^°UpdateExpressionÍ$¬Í$³¢++ÂMªIdentifierÍ$¬Í$±¥countÀS¯ReturnStatementÍ$ÉÍ$ÖMªIdentifierÍ$ĞÍ$Õ¥countO°MethodDefinitionÍ%Í&ÃÂMªIdentifierÍ%Í%-·createHuaweiSignInParam¦methodP²FunctionExpressionÍ%-Í&ÀÂÂÂN®BlockStatementÍ%0Í&“U³VariableDeclarationÍ%;Í%w‘V²VariableDeclaratorÍ%?Í%vMªIdentifierÍ%?Í%M®credentialInfo_°ObjectExpressionÍ%PÍ%v‘`¨PropertyÍ%_Í%kÂÂÂMªIdentifierÍ%_Í%c¤kindX§LiteralÍ%eÍ%k¤hwid¦'hwid'¤init£letU³VariableDeclarationÍ%Í%ï‘V²VariableDeclaratorÍ%…Í%îMªIdentifierÍ%…Í%«signInParam_°ObjectExpressionÍ%“Í%î’`¨PropertyÍ%¢Í%¶ÂÂÂMªIdentifierÍ%¢Í%°®autoCreateUserX§LiteralÍ%²Í%¶Ã¤true¤init`¨PropertyÍ%ÅÍ%ãÂÂÂMªIdentifierÍ%ÅÍ%Ó®credentialInfoMªIdentifierÍ%ÕÍ%ã®credentialInfo¤init£letS¯ReturnStatementÍ%ùÍ&MªIdentifierÍ& Í&«signInParamO°MethodDefinitionÍ&PÍ)-ÃÂMªIdentifierÍ&]Í&n±createUserProfile¦methodP²FunctionExpressionÍ&nÍ)-ÀÂÂÃ‘MªIdentifierÍ&oÍ&v§agcUserN®BlockStatementÍ&xÍ)-•U³VariableDeclarationÍ&ƒÍ&³‘V²VariableDeclaratorÍ&‡Í&²MªIdentifierÍ&‡Í&’«tokenResultS¯AwaitExpressionÍ&•Í&²W®CallExpressionÍ&›Í&²R°MemberExpressionÍ&›Í&«MªIdentifierÍ&›Í&¢§agcUserMªIdentifierÍ&£Í&«¨getTokenÂÂ‘X§LiteralÍ&¬Í&±Â¥falseÂ£letU³VariableDeclarationÍ&½Í&ö‘V²VariableDeclaratorÍ&ÁÍ&õMªIdentifierÍ&ÁÍ&Ä£uidW®CallExpressionÍ&ÇÍ&õR°MemberExpressionÍ&ÇÍ&ãMªIdentifierÍ&ÇÍ&Ú³CloudAccountServiceMªIdentifierÍ&ÛÍ&ã¨safeTextÂÂ‘W®CallExpressionÍ&äÍ&ôR°MemberExpressionÍ&äÍ&òMªIdentifierÍ&äÍ&ë§agcUserMªIdentifierÍ&ìÍ&ò¦getUidÂÂÂÂ£letU³VariableDeclarationÍ' Í'I‘V²VariableDeclaratorÍ'Í'HMªIdentifierÍ'Í'«displayNameW®CallExpressionÍ'Í'HR°MemberExpressionÍ'Í'.MªIdentifierÍ'Í'%³CloudAccountServiceMªIdentifierÍ'&Í'.¨safeTextÂÂ‘W®CallExpressionÍ'/Í'GR°MemberExpressionÍ'/Í'EMªIdentifierÍ'/Í'6§agcUserMªIdentifierÍ'7Í'E®getDisplayNameÂÂÂÂ£letU³VariableDeclarationÍ'SÍ)‘V²VariableDeclaratorÍ'WÍ)MªIdentifierÍ'WÍ'[¤user_°ObjectExpressionÍ'^Í)˜`¨PropertyÍ'mÍ'xÂÂÂMªIdentifierÍ'mÍ's¦userIdMªIdentifierÍ'uÍ'x£uid¤init`¨PropertyÍ'‡Í'ÁÂÂÂMªIdentifierÍ'‡Í'’«displayNameQµConditionalExpressionÍ'”Í'ÁY°BinaryExpressionÍ'”Í'ªR°MemberExpressionÍ'”Í'¦MªIdentifierÍ'”Í'Ÿ«displayNameMªIdentifierÍ' Í'¦¦lengthÂÂ¡>X§LiteralÍ'©Í'ª ¡0MªIdentifierÍ'­Í'¸«displayNameX§LiteralÍ'»Í'Á¬åä¸ºç”¨æˆ·®'åä¸ºç”¨æˆ·'¤init`¨PropertyÍ'ĞÍ'üÂÂÂMªIdentifierÍ'ĞÍ'Ø¨providerR°MemberExpressionÍ'ÚÍ'üMªIdentifierÍ'ÚÍ'í³CloudAccountServiceMªIdentifierÍ'îÍ'ü®providerHuaweiÂÂ¤init`¨PropertyÍ(Í(ÂÂÂMªIdentifierÍ(Í(¦openIdMªIdentifierÍ(Í(£uid¤init`¨PropertyÍ(%Í(0ÂÂÂMªIdentifierÍ(%Í(,§unionIdX§LiteralÍ(.Í(0 ¢''¤init`¨PropertyÍ(?Í(ÂÂÂMªIdentifierÍ(?Í(H©authTokenW®CallExpressionÍ(JÍ(R°MemberExpressionÍ(JÍ(fMªIdentifierÍ(JÍ(]³CloudAccountServiceMªIdentifierÍ(^Í(f¨safeTextÂÂ‘W®CallExpressionÍ(gÍ(~R°MemberExpressionÍ(gÍ(|MªIdentifierÍ(gÍ(r«tokenResultMªIdentifierÍ(sÍ(|©getStringÂÂÂÂ¤init`¨PropertyÍ(Í(ÌÂÂÂMªIdentifierÍ(Í(—©avatarUrlW®CallExpressionÍ(™Í(ÌR°MemberExpressionÍ(™Í(µMªIdentifierÍ(™Í(¬³CloudAccountServiceMªIdentifierÍ(­Í(µ¨safeTextÂÂ‘W®CallExpressionÍ(¶Í(ËR°MemberExpressionÍ(¶Í(ÉMªIdentifierÍ(¶Í(½§agcUserMªIdentifierÍ(¾Í(É«getPhotoUrlÂÂÂÂ¤init`¨PropertyÍ(ÛÍ)ÂÂÂMªIdentifierÍ(ÛÍ(â§loginAtW®CallExpressionÍ(äÍ)R°MemberExpressionÍ(äÍ)MªIdentifierÍ(äÍ(÷³CloudAccountServiceMªIdentifierÍ(øÍ)ªgetNowTextÂÂÂ¤init£letS¯ReturnStatementÍ)Í)&MªIdentifierÍ)!Í)%¤userO°MethodDefinitionÍ)NÍ*hÃÂMªIdentifierÍ)[Í)c¨saveUser¦methodP²FunctionExpressionÍ)cÍ*hÀÂÂÃ’MªIdentifierÍ)dÍ)k§contextMªIdentifierÍ)mÍ)q¤userN®BlockStatementÍ)sÍ*h“U³VariableDeclarationÍ)~Í)Ó‘V²VariableDeclaratorÍ)‚Í)ÒMªIdentifierÍ)‚Í)‡¥storeS¯AwaitExpressionÍ)ŠÍ)ÒW®CallExpressionÍ)Í)ÒR°MemberExpressionÍ)Í)ªMªIdentifierÍ)Í)›«preferencesMªIdentifierÍ)œÍ)ª®getPreferencesÂÂ’MªIdentifierÍ)«Í)²§contextR°MemberExpressionÍ)´Í)ÑMªIdentifierÍ)´Í)Ç³CloudAccountServiceMªIdentifierÍ)ÈÍ)Ñ©storeNameÂÂÂ£let[³ExpressionStatementÍ)İÍ*CS¯AwaitExpressionÍ)İÍ*BW®CallExpressionÍ)ãÍ*BR°MemberExpressionÍ)ãÍ)ìMªIdentifierÍ)ãÍ)è¥storeMªIdentifierÍ)éÍ)ì£putÂÂ’R°MemberExpressionÍ)íÍ*MªIdentifierÍ)íÍ* ³CloudAccountServiceMªIdentifierÍ*Í*§userKeyÂÂW®CallExpressionÍ*
+Í*AR°MemberExpressionÍ*
+Í*MªIdentifierÍ*
+Í*¤JSONMªIdentifierÍ*Í*©stringifyÂÂ‘W®CallExpressionÍ*Í*@R°MemberExpressionÍ*Í*:MªIdentifierÍ*Í*,³CloudAccountServiceMªIdentifierÍ*-Í*:­normalizeUserÂÂ‘MªIdentifierÍ*;Í*?¤userÂÂÂ[³ExpressionStatementÍ*MÍ*aS¯AwaitExpressionÍ*MÍ*`W®CallExpressionÍ*SÍ*`R°MemberExpressionÍ*SÍ*^MªIdentifierÍ*SÍ*X¥storeMªIdentifierÍ*YÍ*^¥flushÂÂÂO°MethodDefinitionÍ*“Í+xÃÂMªIdentifierÍ* Í*®®clearSavedUser¦methodP²FunctionExpressionÍ*®Í+xÀÂÂÃ‘MªIdentifierÍ*¯Í*¶§contextN®BlockStatementÍ*¸Í+x“U³VariableDeclarationÍ*ÃÍ+‘V²VariableDeclaratorÍ*ÇÍ+MªIdentifierÍ*ÇÍ*Ì¥storeS¯AwaitExpressionÍ*ÏÍ+W®CallExpressionÍ*ÕÍ+R°MemberExpressionÍ*ÕÍ*ïMªIdentifierÍ*ÕÍ*à«preferencesMªIdentifierÍ*áÍ*ï®getPreferencesÂÂ’MªIdentifierÍ*ğÍ*÷§contextR°MemberExpressionÍ*ùÍ+MªIdentifierÍ*ùÍ+³CloudAccountServiceMªIdentifierÍ+Í+©storeNameÂÂÂ£let[³ExpressionStatementÍ+"Í+SS¯AwaitExpressionÍ+"Í+RW®CallExpressionÍ+(Í+RR°MemberExpressionÍ+(Í+1MªIdentifierÍ+(Í+-¥storeMªIdentifierÍ+.Í+1£putÂÂ’R°MemberExpressionÍ+2Í+MMªIdentifierÍ+2Í+E³CloudAccountServiceMªIdentifierÍ+FÍ+M§userKeyÂÂX§LiteralÍ+OÍ+Q ¢''Â[³ExpressionStatementÍ+]Í+qS¯AwaitExpressionÍ+]Í+pW®CallExpressionÍ+cÍ+pR°MemberExpressionÍ+cÍ+nMªIdentifierÍ+cÍ+h¥storeMªIdentifierÍ+iÍ+n¥flushÂÂÂO°MethodDefinitionÍ+¼Í,mÃÂMªIdentifierÍ+ÃÍ+Ù¶isAlreadySignedInError¦methodP²FunctionExpressionÍ+ÙÍ,mÀÂÂÂ‘MªIdentifierÍ+ÚÍ+ß¥errorN®BlockStatementÍ+áÍ,m’U³VariableDeclarationÍ+ìÍ,&‘V²VariableDeclaratorÍ+ğÍ,%MªIdentifierÍ+ğÍ+÷§messageW®CallExpressionÍ+úÍ,%R°MemberExpressionÍ+úÍ,MªIdentifierÍ+úÍ,³CloudAccountServiceMªIdentifierÍ,Í,¨safeTextÂÂ‘R°MemberExpressionÍ,Í,$MªIdentifierÍ,Í,¥errorMªIdentifierÍ,Í,$§messageÂÂÂ£letS¯ReturnStatementÍ,0Í,fY°BinaryExpressionÍ,7Í,eW®CallExpressionÍ,7Í,`R°MemberExpressionÍ,7Í,FMªIdentifierÍ,7Í,>§messageMªIdentifierÍ,?Í,F§indexOfÂÂ‘X§LiteralÍ,GÍ,_¶already sign in a user¸'already sign in a user'Â¢>=X§LiteralÍ,dÍ,e ¡0O°MethodDefinitionÍ,”Í/ÀÃÂMªIdentifierÍ,›Í,¨­normalizeUser¦methodP²FunctionExpressionÍ,¨Í/ÀÀÂÂÂ‘MªIdentifierÍ,©Í,­¤userN®BlockStatementÍ,¯Í/À”U³VariableDeclarationÍ,ºÍ,û‘V²VariableDeclaratorÍ,¾Í,úMªIdentifierÍ,¾Í,É«displayNameW®CallExpressionÍ,ÌÍ,úR°MemberExpressionÍ,ÌÍ,èMªIdentifierÍ,ÌÍ,ß³CloudAccountServiceMªIdentifierÍ,àÍ,è¨safeTextÂÂ‘R°MemberExpressionÍ,éÍ,ùMªIdentifierÍ,éÍ,í¤userMªIdentifierÍ,îÍ,ù«displayNameÂÂÂ£letU³VariableDeclarationÍ-Í-@‘V²VariableDeclaratorÍ-	Í-?MªIdentifierÍ-	Í-¨providerW®CallExpressionÍ-Í-?R°MemberExpressionÍ-Í-0MªIdentifierÍ-Í-'³CloudAccountServiceMªIdentifierÍ-(Í-0¨safeTextÂÂ‘R°MemberExpressionÍ-1Í->MªIdentifierÍ-1Í-5¤userMªIdentifierÍ-6Í->¨providerÂÂÂ£letU³VariableDeclarationÍ-JÍ/‘V²VariableDeclaratorÍ-NÍ/œMªIdentifierÍ-NÍ-Xªnormalized_°ObjectExpressionÍ-[Í/œ˜`¨PropertyÍ-jÍ-›ÂÂÂMªIdentifierÍ-jÍ-p¦userIdW®CallExpressionÍ-rÍ-›R°MemberExpressionÍ-rÍ-MªIdentifierÍ-rÍ-…³CloudAccountServiceMªIdentifierÍ-†Í-¨safeTextÂÂ‘R°MemberExpressionÍ-Í-šMªIdentifierÍ-Í-“¤userMªIdentifierÍ-”Í-š¦userIdÂÂÂ¤init`¨PropertyÍ-ªÍ-åÂÂÂMªIdentifierÍ-ªÍ-µ«displayNameQµConditionalExpressionÍ-·Í-åY°BinaryExpressionÍ-·Í-ÍR°MemberExpressionÍ-·Í-ÉMªIdentifierÍ-·Í-Â«displayNameMªIdentifierÍ-ÃÍ-É¦lengthÂÂ¡>X§LiteralÍ-ÌÍ-Í ¡0MªIdentifierÍ-ĞÍ-Û«displayNameX§LiteralÍ-ŞÍ-å¯æœªå‘½åç”¨æˆ·±'æœªå‘½åç”¨æˆ·'¤init`¨PropertyÍ-ôÍ.AÂÂÂMªIdentifierÍ-ôÍ-ü¨providerQµConditionalExpressionÍ-şÍ.AY°BinaryExpressionÍ-şÍ.R°MemberExpressionÍ-şÍ.MªIdentifierÍ-şÍ.¨providerMªIdentifierÍ.Í.¦lengthÂÂ¡>X§LiteralÍ.Í. ¡0MªIdentifierÍ.Í.¨providerR°MemberExpressionÍ.Í.AMªIdentifierÍ.Í.2³CloudAccountServiceMªIdentifierÍ.3Í.A®providerHuaweiÂÂ¤init`¨PropertyÍ.PÍ.ÂÂÂMªIdentifierÍ.PÍ.V¦openIdW®CallExpressionÍ.XÍ.R°MemberExpressionÍ.XÍ.tMªIdentifierÍ.XÍ.k³CloudAccountServiceMªIdentifierÍ.lÍ.t¨safeTextÂÂ‘R°MemberExpressionÍ.uÍ.€MªIdentifierÍ.uÍ.y¤userMªIdentifierÍ.zÍ.€¦openIdÂÂÂ¤init`¨PropertyÍ.Í.ÃÂÂÂMªIdentifierÍ.Í.—§unionIdW®CallExpressionÍ.™Í.ÃR°MemberExpressionÍ.™Í.µMªIdentifierÍ.™Í.¬³CloudAccountServiceMªIdentifierÍ.­Í.µ¨safeTextÂÂ‘R°MemberExpressionÍ.¶Í.ÂMªIdentifierÍ.¶Í.º¤userMªIdentifierÍ.»Í.Â§unionIdÂÂÂ¤init`¨PropertyÍ.ÒÍ/	ÂÂÂMªIdentifierÍ.ÒÍ.Û©authTokenW®CallExpressionÍ.İÍ/	R°MemberExpressionÍ.İÍ.ùMªIdentifierÍ.İÍ.ğ³CloudAccountServiceMªIdentifierÍ.ñÍ.ù¨safeTextÂÂ‘R°MemberExpressionÍ.úÍ/MªIdentifierÍ.úÍ.ş¤userMªIdentifierÍ.ÿÍ/©authTokenÂÂÂ¤init`¨PropertyÍ/Í/OÂÂÂMªIdentifierÍ/Í/!©avatarUrlW®CallExpressionÍ/#Í/OR°MemberExpressionÍ/#Í/?MªIdentifierÍ/#Í/6³CloudAccountServiceMªIdentifierÍ/7Í/?¨safeTextÂÂ‘R°MemberExpressionÍ/@Í/NMªIdentifierÍ/@Í/D¤userMªIdentifierÍ/EÍ/N©avatarUrlÂÂÂ¤init`¨PropertyÍ/^Í/‘ÂÂÂMªIdentifierÍ/^Í/e§loginAtW®CallExpressionÍ/gÍ/‘R°MemberExpressionÍ/gÍ/ƒMªIdentifierÍ/gÍ/z³CloudAccountServiceMªIdentifierÍ/{Í/ƒ¨safeTextÂÂ‘R°MemberExpressionÍ/„Í/MªIdentifierÍ/„Í/ˆ¤userMªIdentifierÍ/‰Í/§loginAtÂÂÂ¤init£letS¯ReturnStatementÍ/§Í/¹MªIdentifierÍ/®Í/¸ªnormalizedO°MethodDefinitionÍ/ıÍ0€ÃÂMªIdentifierÍ0Í0¨safeText¦methodP²FunctionExpressionÍ0Í0€ÀÂÂÂ‘MªIdentifierÍ0Í0¥valueN®BlockStatementÍ0Í0€’Q«IfStatementÍ0Í0eY°BinaryExpressionÍ0#Í0<^¯UnaryExpressionÍ0#Í0/¦typeofÃMªIdentifierÍ0*Í0/¥value£===X§LiteralÍ04Í0<¦string¨'string'N®BlockStatementÍ0>Í0e‘S¯ReturnStatementÍ0MÍ0ZMªIdentifierÍ0TÍ0Y¥valueÀS¯ReturnStatementÍ0oÍ0yX§LiteralÍ0vÍ0x ¢''O°MethodDefinitionÍ0¶Í1ÃÂMªIdentifierÍ0½Í0Ì¯getErrorMessage¦methodP²FunctionExpressionÍ0ÌÍ1ÀÂÂÂ‘MªIdentifierÍ0ÍÍ0Ò¥errorN®BlockStatementÍ0ÔÍ1“U³VariableDeclarationÍ0ßÍ0ï‘V²VariableDeclaratorÍ0ãÍ0îMªIdentifierÍ0ãÍ0æ£errMªIdentifierÍ0éÍ0î¥error£letQ«IfStatementÍ0ùÍ1_Y±LogicalExpressionÍ0ıÍ10Y°BinaryExpressionÍ0ıÍ1R°MemberExpressionÍ0ıÍ1MªIdentifierÍ0ıÍ1 £errMªIdentifierÍ1Í1§messageÂÂ£!==MªIdentifierÍ1Í1©undefined¢&&Y°BinaryExpressionÍ1Í10R°MemberExpressionÍ1Í1,R°MemberExpressionÍ1Í1%MªIdentifierÍ1Í1£errMªIdentifierÍ1Í1%§messageÂÂMªIdentifierÍ1&Í1,¦lengthÂÂ¡>X§LiteralÍ1/Í10 ¡0N®BlockStatementÍ12Í1_‘S¯ReturnStatementÍ1AÍ1TR°MemberExpressionÍ1HÍ1SMªIdentifierÍ1HÍ1K£errMªIdentifierÍ1LÍ1S§messageÂÂÀS¯ReturnStatementÍ1iÍ1†W®CallExpressionÍ1pÍ1…R°MemberExpressionÍ1pÍ1~MªIdentifierÍ1pÍ1t¤JSONMªIdentifierÍ1uÍ1~©stringifyÂÂ‘MªIdentifierÍ1Í1„¥errorÂO°MethodDefinitionÍ1¾Í3şÃÂMªIdentifierÍ1ÅÍ1ÏªgetNowText¦methodP²FunctionExpressionÍ1ÏÍ3şÀÂÂÂN®BlockStatementÍ1ÒÍ3ş–U³VariableDeclarationÍ1İÍ1ó‘V²VariableDeclaratorÍ1áÍ1òMªIdentifierÍ1áÍ1å¤dateZ­NewExpressionÍ1èÍ1òMªIdentifierÍ1ìÍ1ğ¤Date£letU³VariableDeclarationÍ1ıÍ2^‘V²VariableDeclaratorÍ2Í2]MªIdentifierÍ2Í2	¨dateTextW®CallExpressionÍ2Í2]R°MemberExpressionÍ2Í2$MªIdentifierÍ2Í2¨MockDataMªIdentifierÍ2Í2$¯formatDateValueÂÂ“W®CallExpressionÍ2%Í27R°MemberExpressionÍ2%Í25MªIdentifierÍ2%Í2)¤dateMªIdentifierÍ2*Í25«getFullYearÂÂÂY°BinaryExpressionÍ29Í2LW®CallExpressionÍ29Í2HR°MemberExpressionÍ29Í2FMªIdentifierÍ29Í2=¤dateMªIdentifierÍ2>Í2F¨getMonthÂÂÂ¡+X§LiteralÍ2KÍ2L¡1W®CallExpressionÍ2NÍ2\R°MemberExpressionÍ2NÍ2ZMªIdentifierÍ2NÍ2R¤dateMªIdentifierÍ2SÍ2Z§getDateÂÂÂÂ£letU³VariableDeclarationÍ2hÍ2É‘V²VariableDeclaratorÍ2lÍ2ÈMªIdentifierÍ2lÍ2q¥hoursQµConditionalExpressionÍ2tÍ2ÈY°BinaryExpressionÍ2tÍ2ˆW®CallExpressionÍ2tÍ2ƒR°MemberExpressionÍ2tÍ2MªIdentifierÍ2tÍ2x¤dateMªIdentifierÍ2yÍ2¨getHoursÂÂÂ¡<X§LiteralÍ2†Í2ˆ
+¢10Y°BinaryExpressionÍ2‹Í2«X§LiteralÍ2‹Í2¡0£'0'¡+W®CallExpressionÍ2‘Í2«R°MemberExpressionÍ2‘Í2©W®CallExpressionÍ2‘Í2 R°MemberExpressionÍ2‘Í2MªIdentifierÍ2‘Í2•¤dateMªIdentifierÍ2–Í2¨getHoursÂÂÂMªIdentifierÍ2¡Í2©¨toStringÂÂÂW®CallExpressionÍ2®Í2ÈR°MemberExpressionÍ2®Í2ÆW®CallExpressionÍ2®Í2½R°MemberExpressionÍ2®Í2»MªIdentifierÍ2®Í2²¤dateMªIdentifierÍ2³Í2»¨getHoursÂÂÂMªIdentifierÍ2¾Í2Æ¨toStringÂÂÂ£letU³VariableDeclarationÍ2ÓÍ3<‘V²VariableDeclaratorÍ2×Í3;MªIdentifierÍ2×Í2Ş§minutesQµConditionalExpressionÍ2áÍ3;Y°BinaryExpressionÍ2áÍ2÷W®CallExpressionÍ2áÍ2òR°MemberExpressionÍ2áÍ2ğMªIdentifierÍ2áÍ2å¤dateMªIdentifierÍ2æÍ2ğªgetMinutesÂÂÂ¡<X§LiteralÍ2õÍ2÷
+¢10Y°BinaryExpressionÍ2úÍ3X§LiteralÍ2úÍ2ı¡0£'0'¡+W®CallExpressionÍ3 Í3R°MemberExpressionÍ3 Í3W®CallExpressionÍ3 Í3R°MemberExpressionÍ3 Í3MªIdentifierÍ3 Í3¤dateMªIdentifierÍ3Í3ªgetMinutesÂÂÂMªIdentifierÍ3Í3¨toStringÂÂÂW®CallExpressionÍ3Í3;R°MemberExpressionÍ3Í39W®CallExpressionÍ3Í30R°MemberExpressionÍ3Í3.MªIdentifierÍ3Í3#¤dateMªIdentifierÍ3$Í3.ªgetMinutesÂÂÂMªIdentifierÍ31Í39¨toStringÂÂÂ£letU³VariableDeclarationÍ3FÍ3¯‘V²VariableDeclaratorÍ3JÍ3®MªIdentifierÍ3JÍ3Q§secondsQµConditionalExpressionÍ3TÍ3®Y°BinaryExpressionÍ3TÍ3jW®CallExpressionÍ3TÍ3eR°MemberExpressionÍ3TÍ3cMªIdentifierÍ3TÍ3X¤dateMªIdentifierÍ3YÍ3cªgetSecondsÂÂÂ¡<X§LiteralÍ3hÍ3j
+¢10Y°BinaryExpressionÍ3mÍ3X§LiteralÍ3mÍ3p¡0£'0'¡+W®CallExpressionÍ3sÍ3R°MemberExpressionÍ3sÍ3W®CallExpressionÍ3sÍ3„R°MemberExpressionÍ3sÍ3‚MªIdentifierÍ3sÍ3w¤dateMªIdentifierÍ3xÍ3‚ªgetSecondsÂÂÂMªIdentifierÍ3…Í3¨toStringÂÂÂW®CallExpressionÍ3’Í3®R°MemberExpressionÍ3’Í3¬W®CallExpressionÍ3’Í3£R°MemberExpressionÍ3’Í3¡MªIdentifierÍ3’Í3–¤dateMªIdentifierÍ3—Í3¡ªgetSecondsÂÂÂMªIdentifierÍ3¤Í3¬¨toStringÂÂÂ£letS¯ReturnStatementÍ3¹Í3÷Y°BinaryExpressionÍ3ÀÍ3öY°BinaryExpressionÍ3ÀÍ3ìY°BinaryExpressionÍ3ÀÍ3æY°BinaryExpressionÍ3ÀÍ3ÜY°BinaryExpressionÍ3ÀÍ3ÖY°BinaryExpressionÍ3ÀÍ3ÎMªIdentifierÍ3ÀÍ3È¨dateText¡+X§LiteralÍ3ËÍ3Î¡ £' '¡+MªIdentifierÍ3ÑÍ3Ö¥hours¡+X§LiteralÍ3ÙÍ3Ü¡:£':'¡+MªIdentifierÍ3ßÍ3æ§minutes¡+X§LiteralÍ3éÍ3ì¡:£':'¡+MªIdentifierÍ3ïÍ3ö§secondsÀ•Ôra•¤type¥start£endªspecifiers¦source±ImportDeclaration "‘Ôrb”¤type¥start£end¥local¶ImportDefaultSpecifierMªIdentifier¦bufferX§Literal!¬@ohos.buffer®"@ohos.buffer"a±ImportDeclaration$ÌU‘b¶ImportDefaultSpecifier+6MªIdentifier+6«preferencesX§Literal<ÌT¶@ohos.data.preferences¸"@ohos.data.preferences"a±ImportDeclarationÌWÌw‘b¶ImportDefaultSpecifierÌ^ÌcMªIdentifierÌ^Ìc¥hilogX§LiteralÌiÌv«@ohos.hilog­"@ohos.hilog"a±ImportDeclarationÌyÌŸ‘b¶ImportDefaultSpecifierÌ€Ì„MªIdentifierÌ€Ì„¤authX§LiteralÌŠÌ²@hw-agconnect/auth´'@hw-agconnect/auth'a±ImportDeclarationÌ¡ÌÍ‘Ôrc•¤type¥start£end¨imported¥local¯ImportSpecifierÌªÌ²MªIdentifierÌªÌ²¨MockDataMªIdentifierÌªÌ²¨MockDataX§LiteralÌºÌÌ°../mock/MockData²'../mock/MockData'

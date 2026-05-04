@@ -1,45 +1,65 @@
-// AppTheme 统一维护小宇记账第一阶段的暖色主题 token。
+// AppTheme 统一维护小宇记账的可爱粉色主题 token。
 export class AppTheme {
-  static readonly defaultPrimaryColor: string = '#FF7A1A';
-  static readonly yellowPrimaryColor: string = '#FFD45A';
-  static readonly greenPrimaryColor: string = '#5ED6A4';
-  static readonly bluePrimaryColor: string = '#58AFFF';
+  static readonly defaultPrimaryColor: string = '#FF8FB1';
+  static readonly yellowPrimaryColor: string = '#FFD86B';
+  static readonly greenPrimaryColor: string = '#69D7B0';
+  static readonly bluePrimaryColor: string = '#8CCBFF';
 
   static readonly colors: ThemeColors = {
-    primaryOrange: '#FF7A1A',
-    primaryOrangeLight: '#FFA24D',
-    primaryOrangeDark: '#E95F00',
-    warmYellow: '#FFD45A',
-    softPurple: '#B58CFF',
-    mintGreen: '#5ED6A4',
-    softRed: '#FF7C7C',
-    skyBlue: '#58AFFF',
-    softGreen: '#54D17A',
-    softPink: '#FF9EBD',
-    appBackground: '#FFF8EF',
+    primaryOrange: '#FF8FB1',
+    primaryOrangeLight: '#FFC1D4',
+    primaryOrangeDark: '#F66F9D',
+    warmYellow: '#FFD86B',
+    softPurple: '#C7B8FF',
+    mintGreen: '#69D7B0',
+    softRed: '#FF9AAA',
+    skyBlue: '#8CCBFF',
+    softGreen: '#69D7B0',
+    softPink: '#FFE3EC',
+    appBackground: '#FFF8F1',
     cardBackground: '#FFFFFF',
-    lightCardBackground: '#FFF2E2',
-    lightOrangeBackground: '#FFF0DD',
-    divider: '#F1E3D2',
-    titleText: '#2B2B2B',
-    normalText: '#555555',
-    secondaryText: '#999999',
-    weakText: '#BBBBBB',
+    lightCardBackground: '#FFFDF9',
+    lightOrangeBackground: '#FFEAF1',
+    divider: '#F3E6DC',
+    titleText: '#3A2B2B',
+    normalText: '#665252',
+    secondaryText: '#9B8C8C',
+    weakText: '#C8B8B8',
     whiteText: '#FFFFFF',
-    incomeGreen: '#20B26B',
-    expenseOrange: '#FF7A1A',
-    warningRed: '#FF5A5A',
-    infoBlue: '#4E9BFF',
-    cardShadow: '#1A8A6A44'
+    incomeGreen: '#27B987',
+    expenseOrange: '#FF8FB1',
+    warningRed: '#F66F9D',
+    infoBlue: '#5FAEFF',
+    cardBorder: '#F4DDD5',
+    cardShadow: '#24F0A8B8'
   };
 
   static readonly radius: ThemeRadius = {
-    card: 16,
-    heroCard: 22,
-    button: 16,
-    input: 14,
-    tabBar: 22,
-    icon: 14
+    card: 22,
+    heroCard: 28,
+    button: 20,
+    input: 20,
+    tabBar: 28,
+    icon: 18
+  };
+
+  static readonly assets: ThemeAssets = {
+    bgHome: 'cute_bg_5',
+    bgBills: 'cute_bg_2',
+    bgAddRecord: 'cute_bg_3',
+    bgStatistics: 'cute_bg_4',
+    bgProfile: 'cute_bg_5',
+    bgCard: 'cute_bg_1',
+    avatar: 'cute_home',
+    dining: 'cute_dining',
+    diningAlt: 'cute_dining_alt',
+    daily: 'cute_daily',
+    education: 'cute_education',
+    entertainment: 'cute_entertainment',
+    medical: 'cute_medical',
+    other: 'cute_other',
+    shopping: 'cute_shopping',
+    transport: 'cute_transport'
   };
 
   // getPrimaryColorOptions 返回主题设置页可选择的主色。
@@ -72,41 +92,41 @@ export class AppTheme {
 
   private static getPrimaryLightColor(color: string): string {
     if (color === AppTheme.yellowPrimaryColor) {
-      return '#FFE58A';
+      return '#FFE7A0';
     }
     if (color === AppTheme.greenPrimaryColor) {
-      return '#84E3BC';
+      return '#A2EACD';
     }
     if (color === AppTheme.bluePrimaryColor) {
-      return '#82C4FF';
+      return '#B8E0FF';
     }
-    return '#FFA24D';
+    return '#FFC1D4';
   }
 
   private static getPrimaryDarkColor(color: string): string {
     if (color === AppTheme.yellowPrimaryColor) {
-      return '#E6AF20';
+      return '#EAB94B';
     }
     if (color === AppTheme.greenPrimaryColor) {
-      return '#2FBF83';
+      return '#36B889';
     }
     if (color === AppTheme.bluePrimaryColor) {
-      return '#2D8AE6';
+      return '#5FAEFF';
     }
-    return '#E95F00';
+    return '#F66F9D';
   }
 
   private static getPrimaryBackgroundColor(color: string): string {
     if (color === AppTheme.yellowPrimaryColor) {
-      return '#FFF6D6';
+      return '#FFF6D4';
     }
     if (color === AppTheme.greenPrimaryColor) {
-      return '#E8F9F1';
+      return '#E9FBF4';
     }
     if (color === AppTheme.bluePrimaryColor) {
-      return '#EAF5FF';
+      return '#EAF6FF';
     }
-    return '#FFF0DD';
+    return '#FFEAF1';
   }
 }
 
@@ -136,6 +156,7 @@ export interface ThemeColors {
   expenseOrange: string;
   warningRed: string;
   infoBlue: string;
+  cardBorder: string;
   cardShadow: string;
 }
 
@@ -147,4 +168,24 @@ export interface ThemeRadius {
   input: number;
   tabBar: number;
   icon: number;
+}
+
+// ThemeAssets 记录当前主题使用的媒体资源名称，页面引用时保持集中维护。
+export interface ThemeAssets {
+  bgHome: string;
+  bgBills: string;
+  bgAddRecord: string;
+  bgStatistics: string;
+  bgProfile: string;
+  bgCard: string;
+  avatar: string;
+  dining: string;
+  diningAlt: string;
+  daily: string;
+  education: string;
+  entertainment: string;
+  medical: string;
+  other: string;
+  shopping: string;
+  transport: string;
 }

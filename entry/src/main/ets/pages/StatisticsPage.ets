@@ -247,6 +247,17 @@ export struct StatisticsPage {
     return Math.max(12, amount / this.getTrendMaxAmount() * 98);
   }
 
+  // getRankProgressColor 返回分类排行的可爱主题进度条颜色。
+  getRankProgressColor(index: number): string {
+    if (index === 0) {
+      return AppTheme.colors.primaryOrange;
+    }
+    if (index === 1) {
+      return AppTheme.colors.mintGreen;
+    }
+    return AppTheme.colors.infoBlue;
+  }
+
   // periodModeButton 渲染月/年切换按钮。
   @Builder
   periodModeButton(option: PeriodModeOption) {
@@ -328,7 +339,7 @@ export struct StatisticsPage {
       Progress({ value: item.percent, total: 100, type: ProgressType.Linear })
         .width('100%')
         .height(6)
-        .color(item.color)
+        .color(this.getRankProgressColor(index))
         .backgroundColor(AppTheme.colors.lightOrangeBackground)
         .borderRadius(3)
         .margin({ top: 9 });
@@ -479,7 +490,8 @@ export struct StatisticsPage {
         .padding(4)
         .backgroundColor(AppTheme.colors.cardBackground)
         .borderRadius(21)
-        .shadow({ radius: 8, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 3 })
+        .border({ width: 1, color: AppTheme.colors.cardBorder })
+        .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 3 })
         .margin({ bottom: 14 });
 
         Row() {
@@ -509,9 +521,13 @@ export struct StatisticsPage {
         }
         .width('100%')
         .padding(18)
-        .backgroundColor(AppTheme.colors.lightOrangeBackground)
         .borderRadius(AppTheme.radius.card)
-        .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+        .linearGradient({
+          angle: 135,
+          colors: [[AppTheme.colors.lightOrangeBackground, 0.0], [AppTheme.colors.lightCardBackground, 1.0]]
+        })
+        .border({ width: 1, color: AppTheme.colors.cardBorder })
+        .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
         .margin({ bottom: 16 });
 
         Row() {
@@ -522,7 +538,8 @@ export struct StatisticsPage {
         .padding(4)
         .backgroundColor(AppTheme.colors.cardBackground)
         .borderRadius(21)
-        .shadow({ radius: 8, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 3 })
+        .border({ width: 1, color: AppTheme.colors.cardBorder })
+        .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 3 })
         .margin({ bottom: 16 });
 
         Column() {
@@ -547,7 +564,8 @@ export struct StatisticsPage {
         .padding(16)
         .backgroundColor(AppTheme.colors.cardBackground)
         .borderRadius(AppTheme.radius.card)
-        .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+        .border({ width: 1, color: AppTheme.colors.cardBorder })
+        .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
         .margin({ bottom: 16 });
 
         Column() {
@@ -580,7 +598,8 @@ export struct StatisticsPage {
         .padding(16)
         .backgroundColor(AppTheme.colors.cardBackground)
         .borderRadius(AppTheme.radius.card)
-        .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+        .border({ width: 1, color: AppTheme.colors.cardBorder })
+        .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
         .margin({ bottom: 16 });
 
         Column() {
@@ -605,7 +624,8 @@ export struct StatisticsPage {
         .padding(16)
         .backgroundColor(AppTheme.colors.cardBackground)
         .borderRadius(AppTheme.radius.card)
-        .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 });
+        .border({ width: 1, color: AppTheme.colors.cardBorder })
+        .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 });
       }
       .width('100%')
       .padding({ left: 18, right: 18, top: 18, bottom: 118 })

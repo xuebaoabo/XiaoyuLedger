@@ -603,15 +603,13 @@ export struct BillsPage {
   @Builder
   filterCategoryChip(categoryId: string, title: string, icon: string, color: string) {
     Row() {
-      Text(icon)
-        .fontSize(11)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(AppTheme.colors.titleText)
-        .textAlign(TextAlign.Center)
-        .width(24)
-        .height(24)
-        .borderRadius(12)
-        .backgroundColor(this.selectedFilterCategoryId === categoryId ? AppTheme.colors.whiteText : color);
+      CategoryIcon({
+        icon: icon,
+        name: '',
+        color: color,
+        selected: this.selectedFilterCategoryId === categoryId,
+        iconSize: 24
+      })
       Text(title)
         .fontSize(13)
         .fontWeight(this.selectedFilterCategoryId === categoryId ? FontWeight.Bold : FontWeight.Regular)
@@ -672,7 +670,8 @@ export struct BillsPage {
     .padding({ left: 10, right: 10 })
     .backgroundColor(AppTheme.colors.cardBackground)
     .borderRadius(AppTheme.radius.input)
-    .shadow({ radius: 8, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 3 })
+    .border({ width: 1, color: AppTheme.colors.cardBorder })
+    .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 3 })
     .margin({ bottom: 14 });
   }
 
@@ -820,7 +819,8 @@ export struct BillsPage {
     .padding(14)
     .backgroundColor(AppTheme.colors.cardBackground)
     .borderRadius(AppTheme.radius.card)
-    .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+    .border({ width: 1, color: AppTheme.colors.cardBorder })
+    .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
     .margin({ bottom: 16 });
   }
 
@@ -892,7 +892,8 @@ export struct BillsPage {
     .padding(14)
     .backgroundColor(AppTheme.colors.cardBackground)
     .borderRadius(AppTheme.radius.card)
-    .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+    .border({ width: 1, color: AppTheme.colors.cardBorder })
+    .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
     .margin({ bottom: 16 });
   }
 
@@ -1051,7 +1052,8 @@ export struct BillsPage {
             .padding(22)
             .backgroundColor(AppTheme.colors.cardBackground)
             .borderRadius(AppTheme.radius.heroCard)
-            .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+            .border({ width: 1, color: AppTheme.colors.cardBorder })
+            .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
             .margin({ bottom: 16 });
 
             Column() {
@@ -1075,7 +1077,8 @@ export struct BillsPage {
             .padding({ left: 16, right: 16, top: 8, bottom: 8 })
             .backgroundColor(AppTheme.colors.cardBackground)
             .borderRadius(AppTheme.radius.card)
-            .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 });
+            .border({ width: 1, color: AppTheme.colors.cardBorder })
+            .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 });
           }
           .width('100%')
           .padding({ bottom: 118 });
@@ -1355,8 +1358,9 @@ export struct BillsPage {
     }
     .width('100%')
     .padding(14)
-    .backgroundColor(AppTheme.colors.lightOrangeBackground)
+    .backgroundColor(AppTheme.colors.cardBackground)
     .borderRadius(AppTheme.radius.card)
+    .border({ width: 1, color: AppTheme.colors.cardBorder })
     .margin({ bottom: 10 });
   }
 
@@ -1390,15 +1394,12 @@ export struct BillsPage {
         Scroll() {
           Column() {
             Row() {
-              Text(record.categoryIcon)
-                .fontSize(18)
-                .fontWeight(FontWeight.Bold)
-                .fontColor(AppTheme.colors.titleText)
-                .textAlign(TextAlign.Center)
-                .width(44)
-                .height(44)
-                .borderRadius(22)
-                .backgroundColor(record.categoryColor);
+              CategoryIcon({
+                icon: record.categoryIcon,
+                name: '',
+                color: record.categoryColor,
+                iconSize: 44
+              })
               Column() {
                 Text(record.remark)
                   .fontSize(16)
@@ -1423,7 +1424,8 @@ export struct BillsPage {
             .padding(16)
             .backgroundColor(AppTheme.colors.cardBackground)
             .borderRadius(AppTheme.radius.card)
-            .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+            .border({ width: 1, color: AppTheme.colors.cardBorder })
+            .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
             .margin({ bottom: 16 });
 
             this.editPanel();
@@ -1446,15 +1448,13 @@ export struct BillsPage {
   @Builder
   emptyBills(title: string, hint: string) {
     Column() {
-      Text('记')
-        .fontSize(24)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(AppTheme.colors.primaryOrange)
-        .textAlign(TextAlign.Center)
+      Image($r('app.media.cute_home'))
         .width(58)
         .height(58)
+        .objectFit(ImageFit.Cover)
         .borderRadius(29)
-        .backgroundColor(AppTheme.colors.lightOrangeBackground);
+        .clip(true)
+        .backgroundColor(AppTheme.colors.cardBackground);
       Text(title)
         .fontSize(15)
         .fontWeight(FontWeight.Bold)
@@ -1527,7 +1527,8 @@ export struct BillsPage {
       .padding({ left: 14, right: 14 })
       .backgroundColor(AppTheme.colors.cardBackground)
       .borderRadius(AppTheme.radius.card)
-      .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 });
+      .border({ width: 1, color: AppTheme.colors.cardBorder })
+      .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 });
     }
     .width('100%')
     .margin({ bottom: 18 })
@@ -1598,9 +1599,13 @@ export struct BillsPage {
           }
           .width('100%')
           .padding(18)
-          .backgroundColor(AppTheme.colors.lightOrangeBackground)
           .borderRadius(AppTheme.radius.card)
-          .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+          .linearGradient({
+            angle: 135,
+            colors: [[AppTheme.colors.lightOrangeBackground, 0.0], [AppTheme.colors.lightCardBackground, 1.0]]
+          })
+          .border({ width: 1, color: AppTheme.colors.cardBorder })
+          .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
           .margin({ bottom: 20 });
 
           if (this.showViewMonthPanel) {

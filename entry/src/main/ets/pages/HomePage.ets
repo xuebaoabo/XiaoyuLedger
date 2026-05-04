@@ -114,6 +114,13 @@ export struct HomePage {
     return AppTheme.colors.normalText;
   }
 
+  // getTodayDateText 返回首页顶部当前日期文案。
+  getTodayDateText(): string {
+    let now = new Date();
+    let weekNames: string[] = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+    return (now.getMonth() + 1).toString() + '月' + now.getDate().toString() + '日 ' + weekNames[now.getDay()];
+  }
+
   // === Builders ===
 
   @Builder
@@ -152,15 +159,13 @@ export struct HomePage {
   @Builder
   emptyToday() {
     Column() {
-      Text('今')
-        .fontSize(22)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(AppTheme.colors.primaryOrange)
-        .textAlign(TextAlign.Center)
+      Image($r('app.media.cute_other'))
         .width(54)
         .height(54)
+        .objectFit(ImageFit.Cover)
         .borderRadius(27)
-        .backgroundColor(AppTheme.colors.lightOrangeBackground);
+        .clip(true)
+        .backgroundColor(AppTheme.colors.cardBackground);
       Text('今天还没有记账')
         .fontSize(14)
         .fontColor(AppTheme.colors.secondaryText)
@@ -173,31 +178,38 @@ export struct HomePage {
   }
 
   build() {
-    Column() {
-      Row() {
-        Text('记账')
-          .fontSize(26)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(AppTheme.colors.titleText);
-        Text('日')
-          .fontSize(16)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(AppTheme.colors.primaryOrange)
-          .textAlign(TextAlign.Center)
-          .width(38)
-          .height(38)
-          .borderRadius(19)
-          .backgroundColor(AppTheme.colors.lightOrangeBackground)
-          .onClick(() => this.openCalendar());
-      }
-      .width('100%')
-      .justifyContent(FlexAlign.SpaceBetween)
-      .alignItems(VerticalAlign.Center)
-      .margin({ bottom: 18 });
+    Stack() {
+      Image($r('app.media.cute_bg_5'))
+        .width('100%')
+        .height('100%')
+        .objectFit(ImageFit.Cover)
+        .opacity(0.68);
 
       Scroll(this.scroller) {
         Column() {
+          Column() {
+            Text('早上好，小宇~')
+              .fontSize(20)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(AppTheme.colors.titleText);
+            Text(this.getTodayDateText())
+              .fontSize(14)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(AppTheme.colors.normalText)
+              .margin({ top: 6 });
+          }
+          .width('100%')
+          .height(58)
+          .alignItems(HorizontalAlign.Start)
+          .justifyContent(FlexAlign.Start)
+          .margin({ bottom: 0 });
+
           Stack() {
+            Image($r('app.media.cute_bg_1'))
+              .width('100%')
+              .height('100%')
+              .objectFit(ImageFit.Cover)
+              .opacity(1);
             Row() {
               Column() {
                 Text('本月支出(元)')
@@ -244,15 +256,8 @@ export struct HomePage {
               .alignItems(HorizontalAlign.Start);
 
               Column() {
-                Text('账')
-                  .fontSize(30)
-                  .fontWeight(FontWeight.Bold)
-                  .fontColor(AppTheme.colors.primaryOrange)
-                  .textAlign(TextAlign.Center)
-                  .width(68)
-                  .height(68)
-                  .borderRadius(34)
-                  .backgroundColor('#33FFFFFF');
+                Blank()
+                  .height(108);
                 Text('记一笔')
                   .fontSize(13)
                   .fontWeight(FontWeight.Medium)
@@ -268,18 +273,16 @@ export struct HomePage {
             .padding(20);
           }
           .width('100%')
+          .height(178)
           .borderRadius(AppTheme.radius.heroCard)
-          .linearGradient({
-            angle: 135,
-            colors: [[AppTheme.colors.primaryOrange, 0.0], [AppTheme.colors.primaryOrangeLight, 1.0]]
-          })
+          .clip(true)
           .shadow({
-            radius: 14,
-            color: '#33FF7A1A',
+            radius: 16,
+            color: AppTheme.colors.cardShadow,
             offsetX: 0,
             offsetY: 6
           })
-          .margin({ bottom: 14 });
+          .margin({ top: 2, bottom: 14 });
 
           // 净资产概览卡片
           Column() {
@@ -343,7 +346,7 @@ export struct HomePage {
                   Blank()
                     .width(1)
                     .height(54)
-                    .backgroundColor('#F0F0F0');
+                    .backgroundColor(AppTheme.colors.divider);
                 }
                 .width(1)
                 .height(54)
@@ -353,7 +356,7 @@ export struct HomePage {
                   Blank()
                     .width(250)
                     .height(1)
-                    .backgroundColor('#F0F0F0');
+                    .backgroundColor(AppTheme.colors.divider);
                 }
                 .width(250)
                 .height(1)
@@ -364,19 +367,19 @@ export struct HomePage {
                   .height(76)
                   .points(this.getMiniChartPoints())
                   .fillOpacity(0)
-                  .stroke('#4DA3FF')
+                  .stroke(AppTheme.colors.infoBlue)
                   .strokeWidth(2.5)
                   .strokeLineCap(LineCapStyle.Round)
                   .strokeLineJoin(LineJoinStyle.Round)
                   .antiAlias(true);
                 Circle({ width: 7, height: 7 })
-                  .fill('#FF4D4F')
+                  .fill(AppTheme.colors.primaryOrange)
                   .position({
                     x: this.getMiniChartPoints()[0][0] - 3.5,
                     y: this.getMiniChartPoints().length > 0 ? this.getMiniChartPoints()[0][1] - 3.5 : 0
                   });
                 Circle({ width: 7, height: 7 })
-                  .fill('#FF4D4F')
+                  .fill(AppTheme.colors.primaryOrange)
                   .position({
                     x: this.getMiniChartPoints()[1][0] - 3.5,
                     y: this.getMiniChartPoints().length > 1 ? this.getMiniChartPoints()[1][1] - 3.5 : 0
@@ -436,7 +439,7 @@ export struct HomePage {
                   .fontColor(AppTheme.colors.normalText);
               }
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-              .backgroundColor('#F7F7F7')
+              .backgroundColor(AppTheme.colors.lightOrangeBackground)
               .borderRadius(14)
               .onClick(() => this.openAssets());
             }
@@ -446,10 +449,11 @@ export struct HomePage {
           }
           .width('100%')
           .padding(16)
-          .backgroundColor(AppTheme.colors.cardBackground)
+          .backgroundColor('#B3FFFFFF')
           .borderRadius(AppTheme.radius.card)
+          .border({ width: 1, color: AppTheme.colors.cardBorder })
           .shadow({
-            radius: 10,
+            radius: 12,
             color: AppTheme.colors.cardShadow,
             offsetX: 0,
             offsetY: 4
@@ -494,10 +498,11 @@ export struct HomePage {
           }
           .width('100%')
           .padding(12)
-          .backgroundColor(AppTheme.colors.cardBackground)
+          .backgroundColor('#B3FFFFFF')
           .borderRadius(AppTheme.radius.card)
+          .border({ width: 1, color: AppTheme.colors.cardBorder })
           .shadow({
-            radius: 10,
+            radius: 12,
             color: AppTheme.colors.cardShadow,
             offsetX: 0,
             offsetY: 4
@@ -506,13 +511,13 @@ export struct HomePage {
         .width('100%');
       }
       .width('100%')
-      .layoutWeight(1)
+      .height('100%')
+      .padding({ left: 16, right: 16, top: 8 })
       .scrollBar(BarState.Off)
       .edgeEffect(EdgeEffect.Spring);
     }
     .width('100%')
     .height('100%')
-    .padding({ left: 16, right: 16, top: 8 })
     .backgroundColor(AppTheme.colors.appBackground);
   }
 }

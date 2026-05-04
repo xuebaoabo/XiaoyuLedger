@@ -21,7 +21,7 @@ export struct BottomTabItem {
           .height(50)
           .borderRadius(25)
           .backgroundColor(AppTheme.colors.primaryOrange)
-          .shadow({ radius: 10, color: '#338A6A44', offsetX: 0, offsetY: 4 });
+          .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 });
         Text(this.title)
           .fontSize(11)
           .fontColor(this.selected ? AppTheme.colors.primaryOrange : AppTheme.colors.secondaryText)

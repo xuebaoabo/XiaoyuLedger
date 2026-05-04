@@ -1,0 +1,131 @@
+2026-05-03 12:16:37 - INFO - 开始进行完成时延检测, 操作开始时间戳： [{'endTime': 544251712, 'startTime': 544250568}, {'endTime': 544257685, 'startTime': 544256449}, {'endTime': 544263321, 'startTime': 544262576}, {'endTime': 544264256, 'startTime': 544263405}, {'endTime': 544265055, 'startTime': 544264343}]
+2026-05-03 12:16:37 - INFO - 系统总内存: 32581.43 MB, 可用: 15073.99 MB
+2026-05-03 12:16:37 - INFO - 初始化帧缓存管理器，内存缓存大小: 10 批次
+2026-05-03 12:16:41 - INFO - 批次 0 使用常规数组保存成功
+2026-05-03 12:16:45 - INFO - 批次 1 使用常规数组保存成功
+2026-05-03 12:16:46 - INFO - 批次 2 使用常规数组保存成功
+2026-05-03 12:16:46 - INFO - 视频处理完成，共 816 帧，其中缓存 222 帧
+2026-05-03 12:16:46 - INFO - 缓存共耗时： 9.0747秒
+2026-05-03 12:16:46 - INFO - 开始处理第 1 次操作, 操作开始时间: 544250568, 操作结束时间: 544251712
+2026-05-03 12:16:46 - INFO - 开始处理第 2 次操作, 操作开始时间: 544256449, 操作结束时间: 544257685
+2026-05-03 12:16:46 - INFO - 开始处理第 3 次操作, 操作开始时间: 544262576, 操作结束时间: 544263321
+2026-05-03 12:16:46 - INFO - 开始处理第 4 次操作, 操作开始时间: 544263405, 操作结束时间: 544264256
+2026-05-03 12:16:46 - INFO - 开始处理第 5 次操作, 操作开始时间: 544264343, 操作结束时间: 544265055
+2026-05-03 12:16:46 - INFO - 读取到最后一张图片: 544251711.png
+2026-05-03 12:16:46 - INFO - 读取到最后一张图片: 544257672.png
+2026-05-03 12:16:46 - INFO - 读取到最后一张图片: 544265043.png
+2026-05-03 12:16:46 - INFO - 读取到最后一张图片: 544264251.png
+2026-05-03 12:16:46 - INFO - 读取到最后一张图片: 544263306.png
+2026-05-03 12:16:46 - INFO - mask处理帧数: 12
+2026-05-03 12:16:46 - INFO - mask处理帧数: 12
+2026-05-03 12:16:46 - INFO - mask处理帧数: 12
+2026-05-03 12:16:46 - INFO - mask处理帧数: 12
+2026-05-03 12:16:46 - INFO - mask处理帧数: 12
+2026-05-03 12:16:46 - INFO - 已通过间隔 2 加载了 12 帧用于分析。
+2026-05-03 12:16:46 - INFO - 开始分析动态区域...
+2026-05-03 12:16:46 - INFO - 已通过间隔 2 加载了 12 帧用于分析。
+2026-05-03 12:16:46 - INFO - 开始分析动态区域...
+2026-05-03 12:16:46 - INFO - 已通过间隔 2 加载了 12 帧用于分析。
+2026-05-03 12:16:46 - INFO - 开始分析动态区域...
+2026-05-03 12:16:46 - INFO - 已通过间隔 2 加载了 12 帧用于分析。
+2026-05-03 12:16:46 - INFO - 开始分析动态区域...
+2026-05-03 12:16:46 - INFO - 已通过间隔 2 加载了 12 帧用于分析。
+2026-05-03 12:16:46 - INFO - 开始分析动态区域...
+2026-05-03 12:16:47 - INFO -   -> 尾部 4 帧的活动水平: [0.0, 0.0, 0.0]
+2026-05-03 12:16:47 - INFO -   -> 信息：检测到尾部存在稳定窗口，场景判定为【静态】。
+2026-05-03 12:16:47 - INFO -   -> 尾部 4 帧的活动水平: [0.0, 0.0, 0.0]
+2026-05-03 12:16:47 - INFO -   -> 信息：检测到尾部存在稳定窗口，场景判定为【静态】。
+2026-05-03 12:16:47 - INFO -   -> 尾部 4 帧的活动水平: [0.0, 0.0, 0.0]
+2026-05-03 12:16:47 - INFO -   -> 信息：检测到尾部存在稳定窗口，场景判定为【静态】。
+2026-05-03 12:16:47 - INFO - mask区域面积: 0, 占整张图比例: 0.00
+2026-05-03 12:16:47 - INFO - mask处理完成，共耗时: 0.82085秒
+2026-05-03 12:16:47 - INFO -   -> 尾部 4 帧的活动水平: [0.0, 0.0, 0.0]
+2026-05-03 12:16:47 - INFO -   -> 信息：检测到尾部存在稳定窗口，场景判定为【静态】。
+2026-05-03 12:16:47 - INFO - mask区域面积: 0, 占整张图比例: 0.00
+2026-05-03 12:16:47 - INFO - mask处理完成，共耗时: 0.84323秒
+2026-05-03 12:16:47 - INFO - 开始二分查找...
+2026-05-03 12:16:47 - INFO - mask区域面积: 0, 占整张图比例: 0.00
+2026-05-03 12:16:47 - INFO - mask处理完成，共耗时: 0.87402秒
+2026-05-03 12:16:47 - INFO - 开始二分查找...
+2026-05-03 12:16:47 - INFO - mask区域面积: 0, 占整张图比例: 0.00
+2026-05-03 12:16:47 - INFO - mask处理完成，共耗时: 0.89783秒
+2026-05-03 12:16:47 - INFO - 开始二分查找...
+2026-05-03 12:16:47 - INFO - 开始二分查找...
+2026-05-03 12:16:47 - INFO -   -> 尾部 4 帧的活动水平: [0.0, 0.0, 0.0]
+2026-05-03 12:16:47 - INFO -   -> 信息：检测到尾部存在稳定窗口，场景判定为【静态】。
+2026-05-03 12:16:47 - INFO - mask区域面积: 0, 占整张图比例: 0.00
+2026-05-03 12:16:47 - INFO - mask处理完成，共耗时: 0.98597秒
+2026-05-03 12:16:47 - INFO - 开始二分查找...
+2026-05-03 12:16:47 - INFO - 544263825.png没有差异区域，直接返回
+2026-05-03 12:16:47 - INFO - 图片 544263825 已加载完成，继续向左查找
+2026-05-03 12:16:47 - INFO - 544264680.png is_loaded : True, pageFlip_filter : Truerect_text_filter : True, contour_filter : True
+2026-05-03 12:16:47 - INFO - 图片 544264680 已加载完成，继续向左查找
+2026-05-03 12:16:47 - INFO - 544257029.png没有差异区域，直接返回
+2026-05-03 12:16:47 - INFO - 图片 544257029 已加载完成，继续向左查找
+2026-05-03 12:16:47 - INFO - 544251118.png没有差异区域，直接返回
+2026-05-03 12:16:47 - INFO - 图片 544251118 已加载完成，继续向左查找
+2026-05-03 12:16:47 - INFO - 544263603.png is_loaded : True, pageFlip_filter : Truerect_text_filter : True, contour_filter : True
+2026-05-03 12:16:47 - INFO - 图片 544263603 已加载完成，继续向左查找
+2026-05-03 12:16:47 - INFO - 544262926.png is_loaded : True, pageFlip_filter : Truerect_text_filter : True, contour_filter : True
+2026-05-03 12:16:47 - INFO - 图片 544262926 已加载完成，继续向左查找
+2026-05-03 12:16:47 - INFO - 544256707.png is_loaded : True, pageFlip_filter : Truerect_text_filter : True, contour_filter : True
+2026-05-03 12:16:47 - INFO - 图片 544256707 已加载完成，继续向左查找
+2026-05-03 12:16:47 - INFO - 544250824.png is_loaded : True, pageFlip_filter : Truerect_text_filter : True, contour_filter : True
+2026-05-03 12:16:47 - INFO - 图片 544250824 已加载完成，继续向左查找
+2026-05-03 12:16:48 - INFO - 544264499.png is_loaded : True, pageFlip_filter : Truerect_text_filter : True, contour_filter : True
+2026-05-03 12:16:48 - INFO - 图片 544264499 已加载完成，继续向左查找
+2026-05-03 12:16:48 - INFO - 544263492.png is_loaded : True, pageFlip_filter : Truerect_text_filter : True, contour_filter : True
+2026-05-03 12:16:48 - INFO - 图片 544263492 已加载完成，继续向左查找
+2026-05-03 12:16:48 - INFO - 544256554.png is_loaded : True, pageFlip_filter : Truerect_text_filter : True, contour_filter : True
+2026-05-03 12:16:48 - INFO - 图片 544256554 已加载完成，继续向左查找
+2026-05-03 12:16:48 - INFO - 544262723.png is_loaded : True, pageFlip_filter : Truerect_text_filter : True, contour_filter : True
+2026-05-03 12:16:48 - INFO - 图片 544262723 已加载完成，继续向左查找
+2026-05-03 12:16:48 - INFO - 544250673.png is_loaded : True, pageFlip_filter : Truerect_text_filter : True, contour_filter : True
+2026-05-03 12:16:48 - INFO - 图片 544250673 已加载完成，继续向左查找
+2026-05-03 12:16:48 - INFO - 544264411.png is_loaded : True, pageFlip_filter : Truerect_text_filter : True, contour_filter : True
+2026-05-03 12:16:48 - INFO - 图片 544264411 已加载完成，继续向左查找
+2026-05-03 12:16:48 - INFO - 544262638.png is_loaded : True, pageFlip_filter : Truerect_text_filter : True, contour_filter : True
+2026-05-03 12:16:48 - INFO - 图片 544262638 已加载完成，继续向左查找
+2026-05-03 12:16:48 - INFO - 544250612.png is_loaded : True, pageFlip_filter : Truerect_text_filter : True, contour_filter : True
+2026-05-03 12:16:48 - INFO - 图片 544250612 已加载完成，继续向左查找
+2026-05-03 12:16:51 - INFO - 544250572.png is_loaded : False, pageFlip_filter : Truerect_text_filter : False, contour_filter : False
+2026-05-03 12:16:51 - INFO - 图片 544250572 未加载完成，向右查找
+2026-05-03 12:16:52 - INFO - 544264377.png is_loaded : False, pageFlip_filter : Truerect_text_filter : False, contour_filter : False
+2026-05-03 12:16:52 - INFO - 图片 544264377 未加载完成，向右查找
+2026-05-03 12:16:52 - INFO - 544263439.png is_loaded : False, pageFlip_filter : Truerect_text_filter : False, contour_filter : False
+2026-05-03 12:16:52 - INFO - 图片 544263439 未加载完成，向右查找
+2026-05-03 12:16:52 - INFO - 544263470.png is_loaded : True, pageFlip_filter : Truerect_text_filter : True, contour_filter : True
+2026-05-03 12:16:52 - INFO - 图片 544263470 已加载完成，继续向左查找
+2026-05-03 12:16:52 - INFO - 544264392.png is_loaded : True, pageFlip_filter : Truerect_text_filter : True, contour_filter : True
+2026-05-03 12:16:52 - INFO - 图片 544264392 已加载完成，继续向左查找
+2026-05-03 12:16:52 - INFO - 二分查找耗时: 4.75758秒
+2026-05-03 12:16:52 - INFO - 找到第一个加载完成的图片: 索引 675, 时间戳 544264392
+2026-05-03 12:16:52 - INFO - 第 5 次操作共耗时: 5.71632秒
+2026-05-03 12:16:52 - INFO - 544263452.png is_loaded : True, pageFlip_filter : Truerect_text_filter : True, contour_filter : True
+2026-05-03 12:16:52 - INFO - 图片 544263452 已加载完成，继续向左查找
+2026-05-03 12:16:52 - INFO - 二分查找耗时: 4.92846秒
+2026-05-03 12:16:52 - INFO - 找到第一个加载完成的图片: 索引 590, 时间戳 544263452
+2026-05-03 12:16:52 - INFO - 第 4 次操作共耗时: 5.86226秒
+2026-05-03 12:16:52 - INFO - 544262601.png is_loaded : False, pageFlip_filter : Truerect_text_filter : True, contour_filter : False
+2026-05-03 12:16:52 - INFO - 图片 544262601 未加载完成，向右查找
+2026-05-03 12:16:52 - INFO - 544262624.png is_loaded : True, pageFlip_filter : Truerect_text_filter : True, contour_filter : True
+2026-05-03 12:16:52 - INFO - 图片 544262624 已加载完成，继续向左查找
+2026-05-03 12:16:52 - INFO - 二分查找耗时: 5.04428秒
+2026-05-03 12:16:52 - INFO - 找到第一个加载完成的图片: 索引 516, 时间戳 544262624
+2026-05-03 12:16:52 - INFO - 第 3 次操作共耗时: 6.13523秒
+2026-05-03 12:16:52 - INFO - 544250600.png is_loaded : False, pageFlip_filter : Truerect_text_filter : False, contour_filter : False
+2026-05-03 12:16:52 - INFO - 图片 544250600 未加载完成，向右查找
+2026-05-03 12:16:52 - INFO - 二分查找耗时: 5.34418秒
+2026-05-03 12:16:53 - INFO - 找到第一个加载完成的图片: 索引 25, 时间戳 544250612
+2026-05-03 12:16:53 - INFO - 第 1 次操作共耗时: 6.33832秒
+2026-05-03 12:16:53 - INFO - 544256472.png is_loaded : False, pageFlip_filter : Truerect_text_filter : False, contour_filter : False
+2026-05-03 12:16:53 - INFO - 图片 544256472 未加载完成，向右查找
+2026-05-03 12:16:53 - INFO - 544256514.png is_loaded : True, pageFlip_filter : Truerect_text_filter : True, contour_filter : True
+2026-05-03 12:16:53 - INFO - 图片 544256514 已加载完成，继续向左查找
+2026-05-03 12:16:53 - INFO - 544256493.png is_loaded : True, pageFlip_filter : Truerect_text_filter : True, contour_filter : True
+2026-05-03 12:16:53 - INFO - 图片 544256493 已加载完成，继续向左查找
+2026-05-03 12:16:53 - INFO - 二分查找耗时: 5.59206秒
+2026-05-03 12:16:53 - INFO - 找到第一个加载完成的图片: 索引 212, 时间戳 544256493
+2026-05-03 12:16:53 - INFO - 第 2 次操作共耗时: 6.55928秒
+2026-05-03 12:16:53 - INFO - 所有操作完成时延检测完成， 共耗时： 6.5663秒
+2026-05-03 12:16:53 - INFO - 已删除目录: D:\HarmonyApp\XiaoyuLedger\.appanalyzer\bestpractice\3KN05293_0503_121542\pic_records_h264\frame_cache

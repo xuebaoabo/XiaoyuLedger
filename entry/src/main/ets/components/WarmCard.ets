@@ -35,6 +35,7 @@ export struct WarmCard {
     .padding(16)
     .backgroundColor(this.cardColor)
     .borderRadius(AppTheme.radius.card)
-    .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+    .border({ width: 1, color: AppTheme.colors.cardBorder })
+    .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
   }
 }

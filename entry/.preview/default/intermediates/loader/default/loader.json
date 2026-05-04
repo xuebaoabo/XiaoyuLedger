@@ -1,0 +1,31 @@
+{
+  "modulePathMap": {
+    "entry": "D:\\HarmonyApp\\XiaoyuLedger\\entry"
+  },
+  "compileMode": "esmodule",
+  "projectRootPath": "D:\\HarmonyApp\\XiaoyuLedger",
+  "nodeModulesPath": "D:\\HarmonyApp\\XiaoyuLedger\\entry\\.preview\\default\\intermediates\\loader_out\\default\\node_modules",
+  "byteCodeHarInfo": {
+    "@hw-agconnect/auth": {
+      "abcPath": "D:\\HarmonyApp\\XiaoyuLedger\\oh_modules\\.ohpm\\@hw-agconnect+auth@1.0.5\\oh_modules\\@hw-agconnect\\auth\\ets\\modules.abc",
+      "compatibleSdkVersion": 12
+    }
+  },
+  "declarationEntry": [],
+  "moduleName": "entry",
+  "hspNameOhmMap": {},
+  "harNameOhmMap": {},
+  "packageManagerType": "ohpm",
+  "compileEntry": [],
+  "otherCompileFiles": [],
+  "dynamicImportLibInfo": {},
+  "routerMap": [],
+  "hspResourcesMap": {},
+  "updateVersionInfo": {
+    "@hw-agconnect/auth": {}
+  },
+  "customizedHar": false,
+  "anBuildOutPut": "D:\\HarmonyApp\\XiaoyuLedger\\entry\\.preview\\default\\intermediates\\loader_out\\default\\an\\arm64-v8a",
+  "anBuildMode": "type",
+  "buildConfigPath": ".preview\\config\\buildConfig.json"
+}

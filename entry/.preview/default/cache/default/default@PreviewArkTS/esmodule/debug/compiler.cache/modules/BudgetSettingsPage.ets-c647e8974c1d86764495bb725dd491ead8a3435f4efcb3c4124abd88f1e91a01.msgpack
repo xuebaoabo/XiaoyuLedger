@@ -1,0 +1,725 @@
+Ôr@Ÿªassertions¤code´customTransformCache¬dependencies¢id¤meta±moduleSideEffects¬originalCode±originalSourcemap«resolvedIds®sourcemapChainµsyntheticNamedExportsµtransformDependencies®transformFiles¨cacheAstÔrAÚC»if (!("finalizeConstruction" in ViewPU.prototype)) {
+    Reflect.set(ViewPU.prototype, "finalizeConstruction", () => { });
+}
+import { PageUi } from './PageUi';
+import { RecordType } from '../models/RecordModel';
+import { MockData } from '../mock/MockData';
+import { BudgetService } from '../services/BudgetService';
+import { CategoryService } from '../services/CategoryService';
+import { AppTheme } from '../theme/AppTheme';
+class BudgetSettingsPage extends ViewPU {
+    constructor(parent, params, __localStorage, elmtId = -1, paramsLambda = undefined, extraInfo) {
+        super(parent, __localStorage, elmtId, extraInfo);
+        if (typeof paramsLambda === "function") {
+            this.paramsGenerator_ = paramsLambda;
+        }
+        this.__categories = new ObservedPropertyObjectPU(CategoryService.createDefaultCategories(), this, "categories");
+        this.__totalAmountText = new ObservedPropertySimplePU('', this, "totalAmountText");
+        this.__categoryBudgetTexts = new ObservedPropertyObjectPU([], this, "categoryBudgetTexts");
+        this.setInitiallyProvidedValue(params);
+        this.finalizeConstruction();
+    }
+    setInitiallyProvidedValue(params) {
+        if (params.categories !== undefined) {
+            this.categories = params.categories;
+        }
+        if (params.totalAmountText !== undefined) {
+            this.totalAmountText = params.totalAmountText;
+        }
+        if (params.categoryBudgetTexts !== undefined) {
+            this.categoryBudgetTexts = params.categoryBudgetTexts;
+        }
+    }
+    updateStateVars(params) {
+    }
+    purgeVariableDependenciesOnElmtId(rmElmtId) {
+        this.__categories.purgeDependencyOnElmtId(rmElmtId);
+        this.__totalAmountText.purgeDependencyOnElmtId(rmElmtId);
+        this.__categoryBudgetTexts.purgeDependencyOnElmtId(rmElmtId);
+    }
+    aboutToBeDeleted() {
+        this.__categories.aboutToBeDeleted();
+        this.__totalAmountText.aboutToBeDeleted();
+        this.__categoryBudgetTexts.aboutToBeDeleted();
+        SubscriberManager.Get().delete(this.id__());
+        this.aboutToBeDeletedInternal();
+    }
+    get categories() {
+        return this.__categories.get();
+    }
+    set categories(newValue) {
+        this.__categories.set(newValue);
+    }
+    get totalAmountText() {
+        return this.__totalAmountText.get();
+    }
+    set totalAmountText(newValue) {
+        this.__totalAmountText.set(newValue);
+    }
+    get categoryBudgetTexts() {
+        return this.__categoryBudgetTexts.get();
+    }
+    set categoryBudgetTexts(newValue) {
+        this.__categoryBudgetTexts.set(newValue);
+    }
+    // aboutToAppear è¿›å…¥é¡µé¢æ—¶åŠ è½½æœ¬åœ°åˆ†ç±»å’Œé¢„ç®—è®¾ç½®ã€‚
+    aboutToAppear() {
+        let context = PageUi.getAbilityContext(this.getUIContext());
+        CategoryService.loadCategories(context)
+            .then((categories) => {
+            this.categories = categories;
+            return BudgetService.loadSettings(context);
+        })
+            .then((settings) => {
+            this.totalAmountText = settings.totalAmount > 0 ? MockData.formatAmount(settings.totalAmount) : '';
+            let texts = [];
+            this.getExpenseCategories().forEach((category) => {
+                let amount = BudgetService.getCategoryBudget(settings, category.id);
+                texts.push(amount > 0 ? MockData.formatAmount(amount) : '');
+            });
+            this.categoryBudgetTexts = texts;
+        });
+    }
+    // getExpenseCategories è¿”å›žå¯ç”¨çš„æ”¯å‡ºåˆ†ç±»ã€‚
+    getExpenseCategories() {
+        return CategoryService.getCategoriesByType(this.categories, RecordType.Expense, true);
+    }
+    // getCategoryBudgetText è¿”å›žåˆ†ç±»é¢„ç®—è¾“å…¥æ¡†æ–‡æœ¬ã€‚
+    getCategoryBudgetText(index) {
+        if (index >= 0 && index < this.categoryBudgetTexts.length) {
+            return this.categoryBudgetTexts[index];
+        }
+        return '';
+    }
+    // updateCategoryBudgetText æ›´æ–°æŒ‡å®šåˆ†ç±»é¢„ç®—è¾“å…¥æ¡†æ–‡æœ¬ã€‚
+    updateCategoryBudgetText(index, value) {
+        let texts = [];
+        this.getExpenseCategories().forEach((category, itemIndex) => {
+            if (itemIndex === index) {
+                texts.push(value);
+            }
+            else {
+                texts.push(this.getCategoryBudgetText(itemIndex));
+            }
+        });
+        this.categoryBudgetTexts = texts;
+    }
+    // parseAmount å°†é‡‘é¢è¾“å…¥è½¬æ¢ä¸ºé¢„ç®—é‡‘é¢ã€‚
+    parseAmount(value) {
+        if (value.trim().length === 0) {
+            return 0;
+        }
+        let amount = Number(value);
+        if (isNaN(amount) || amount < 0) {
+            return -1;
+        }
+        return amount;
+    }
+    // saveSettings ä¿å­˜æœˆé¢„ç®—å’Œåˆ†ç±»é¢„ç®—ã€‚
+    saveSettings() {
+        let totalAmount = this.parseAmount(this.totalAmountText);
+        if (totalAmount < 0) {
+            PageUi.showToast(this.getUIContext(), 'è¯·è¾“å…¥æ­£ç¡®çš„æœˆé¢„ç®—é‡‘é¢');
+            return;
+        }
+        let categoryBudgets = [];
+        let hasInvalidCategoryAmount = false;
+        this.getExpenseCategories().forEach((category, index) => {
+            let amount = this.parseAmount(this.getCategoryBudgetText(index));
+            if (amount < 0) {
+                hasInvalidCategoryAmount = true;
+                return;
+            }
+            if (amount > 0) {
+                let budget = {
+                    categoryId: category.id,
+                    categoryName: category.name,
+                    categoryIcon: category.icon,
+                    categoryColor: category.color,
+                    amount: amount
+                };
+                categoryBudgets.push(budget);
+            }
+        });
+        if (hasInvalidCategoryAmount) {
+            PageUi.showToast(this.getUIContext(), 'è¯·è¾“å…¥æ­£ç¡®çš„åˆ†ç±»é¢„ç®—é‡‘é¢');
+            return;
+        }
+        let settings = {
+            month: BudgetService.getCurrentMonthKey(),
+            totalAmount: totalAmount,
+            categoryBudgets: categoryBudgets,
+            updatedAt: MockData.getCurrentDateText() + ' 00:00:00'
+        };
+        BudgetService.saveSettings(PageUi.getAbilityContext(this.getUIContext()), settings)
+            .then(() => {
+            let currentVersion = AppStorage.get('xiaoyu_data_refresh_version') ?? 0;
+            AppStorage.setOrCreate('xiaoyu_data_refresh_version', currentVersion + 1);
+            PageUi.showToast(this.getUIContext(), 'é¢„ç®—å·²ä¿å­˜');
+            PageUi.back(this.getUIContext());
+        })
+            .catch(() => {
+            PageUi.showToast(this.getUIContext(), 'ä¿å­˜å¤±è´¥ï¼Œè¯·ç¨åŽå†è¯•');
+        });
+    }
+    // categoryBudgetRow æ¸²æŸ“å•ä¸ªåˆ†ç±»é¢„ç®—è®¾ç½®é¡¹ã€‚
+    categoryBudgetRow(category, index, parent = null) {
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Row.create();
+            Row.debugLine("entry/src/main/ets/pages/BudgetSettingsPage.ets(127:5)", "entry");
+            Row.width('100%');
+            Row.height(58);
+            Row.alignItems(VerticalAlign.Center);
+        }, Row);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Text.create(category.icon);
+            Text.debugLine("entry/src/main/ets/pages/BudgetSettingsPage.ets(128:7)", "entry");
+            Text.fontSize(15);
+            Text.fontWeight(FontWeight.Bold);
+            Text.fontColor(AppTheme.colors.titleText);
+            Text.textAlign(TextAlign.Center);
+            Text.width(38);
+            Text.height(38);
+            Text.borderRadius(19);
+            Text.backgroundColor(category.color);
+        }, Text);
+        Text.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Text.create(category.name);
+            Text.debugLine("entry/src/main/ets/pages/BudgetSettingsPage.ets(137:7)", "entry");
+            Text.fontSize(15);
+            Text.fontColor(AppTheme.colors.titleText);
+            Text.layoutWeight(1);
+            Text.margin({ left: 12 });
+        }, Text);
+        Text.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            TextInput.create({ text: this.getCategoryBudgetText(index), placeholder: '0.00' });
+            TextInput.debugLine("entry/src/main/ets/pages/BudgetSettingsPage.ets(142:7)", "entry");
+            TextInput.width(112);
+            TextInput.height(38);
+            TextInput.fontSize(14);
+            TextInput.fontColor(AppTheme.colors.titleText);
+            TextInput.textAlign(TextAlign.End);
+            TextInput.backgroundColor(AppTheme.colors.lightOrangeBackground);
+            TextInput.borderRadius(12);
+            TextInput.padding({ left: 10, right: 10 });
+            TextInput.onChange((value) => this.updateCategoryBudgetText(index, value));
+        }, TextInput);
+        Row.pop();
+    }
+    // build ç»„åˆé¢„ç®—è®¾ç½®é¡µé¢ã€‚
+    initialRender() {
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Scroll.create();
+            Scroll.debugLine("entry/src/main/ets/pages/BudgetSettingsPage.ets(160:5)", "entry");
+            Scroll.width('100%');
+            Scroll.height('100%');
+            Scroll.backgroundColor(AppTheme.colors.appBackground);
+        }, Scroll);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Column.create();
+            Column.debugLine("entry/src/main/ets/pages/BudgetSettingsPage.ets(161:7)", "entry");
+            Column.width('100%');
+            Column.padding({ left: 18, right: 18, top: 18, bottom: 24 });
+        }, Column);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Row.create();
+            Row.debugLine("entry/src/main/ets/pages/BudgetSettingsPage.ets(162:9)", "entry");
+            Row.width('100%');
+            Row.alignItems(VerticalAlign.Center);
+            Row.margin({ bottom: 16 });
+        }, Row);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Text.create('â€¹');
+            Text.debugLine("entry/src/main/ets/pages/BudgetSettingsPage.ets(163:11)", "entry");
+            Text.fontSize(30);
+            Text.fontColor(AppTheme.colors.titleText);
+            Text.width(40);
+            Text.height(40);
+            Text.textAlign(TextAlign.Center);
+            Text.onClick(() => PageUi.back(this.getUIContext()));
+        }, Text);
+        Text.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Text.create('é¢„ç®—è®¾ç½®');
+            Text.debugLine("entry/src/main/ets/pages/BudgetSettingsPage.ets(170:11)", "entry");
+            Text.fontSize(20);
+            Text.fontWeight(FontWeight.Bold);
+            Text.fontColor(AppTheme.colors.titleText);
+            Text.layoutWeight(1);
+            Text.textAlign(TextAlign.Center);
+        }, Text);
+        Text.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Blank.create();
+            Blank.debugLine("entry/src/main/ets/pages/BudgetSettingsPage.ets(176:11)", "entry");
+            Blank.width(40);
+        }, Blank);
+        Blank.pop();
+        Row.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Column.create();
+            Column.debugLine("entry/src/main/ets/pages/BudgetSettingsPage.ets(182:9)", "entry");
+            Column.width('100%');
+            Column.padding(16);
+            Column.backgroundColor(AppTheme.colors.cardBackground);
+            Column.borderRadius(AppTheme.radius.card);
+            Column.shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 });
+            Column.margin({ bottom: 16 });
+        }, Column);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Text.create(BudgetService.getCurrentMonthKey());
+            Text.debugLine("entry/src/main/ets/pages/BudgetSettingsPage.ets(183:11)", "entry");
+            Text.fontSize(13);
+            Text.fontColor(AppTheme.colors.secondaryText);
+            Text.width('100%');
+            Text.margin({ bottom: 8 });
+        }, Text);
+        Text.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Text.create('æœˆæ€»é¢„ç®—');
+            Text.debugLine("entry/src/main/ets/pages/BudgetSettingsPage.ets(188:11)", "entry");
+            Text.fontSize(16);
+            Text.fontWeight(FontWeight.Bold);
+            Text.fontColor(AppTheme.colors.titleText);
+            Text.width('100%');
+            Text.margin({ bottom: 10 });
+        }, Text);
+        Text.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            TextInput.create({ text: this.totalAmountText, placeholder: 'è®¾ç½®æœ¬æœˆæ€»é¢„ç®—' });
+            TextInput.debugLine("entry/src/main/ets/pages/BudgetSettingsPage.ets(194:11)", "entry");
+            TextInput.width('100%');
+            TextInput.height(48);
+            TextInput.fontSize(20);
+            TextInput.fontWeight(FontWeight.Bold);
+            TextInput.fontColor(AppTheme.colors.titleText);
+            TextInput.backgroundColor(AppTheme.colors.lightOrangeBackground);
+            TextInput.borderRadius(AppTheme.radius.input);
+            TextInput.padding({ left: 12, right: 12 });
+            TextInput.onChange((value) => {
+                this.totalAmountText = value;
+            });
+        }, TextInput);
+        Column.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Column.create();
+            Column.debugLine("entry/src/main/ets/pages/BudgetSettingsPage.ets(214:9)", "entry");
+            Column.width('100%');
+            Column.padding({ left: 16, right: 16, top: 16, bottom: 8 });
+            Column.backgroundColor(AppTheme.colors.cardBackground);
+            Column.borderRadius(AppTheme.radius.card);
+            Column.shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 });
+            Column.margin({ bottom: 18 });
+        }, Column);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Text.create('åˆ†ç±»é¢„ç®—');
+            Text.debugLine("entry/src/main/ets/pages/BudgetSettingsPage.ets(215:11)", "entry");
+            Text.fontSize(16);
+            Text.fontWeight(FontWeight.Bold);
+            Text.fontColor(AppTheme.colors.titleText);
+            Text.width('100%');
+            Text.margin({ bottom: 8 });
+        }, Text);
+        Text.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            ForEach.create();
+            const forEachItemGenFunction = (_item, index) => {
+                const category = _item;
+                this.categoryBudgetRow.bind(this)(category, index);
+                this.observeComponentCreation2((elmtId, isInitialRender) => {
+                    If.create();
+                    if (index < this.getExpenseCategories().length - 1) {
+                        this.ifElseBranchUpdateFunction(0, () => {
+                            this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                Divider.create();
+                                Divider.debugLine("entry/src/main/ets/pages/BudgetSettingsPage.ets(224:15)", "entry");
+                                Divider.height(1);
+                                Divider.color(AppTheme.colors.divider);
+                            }, Divider);
+                        });
+                    }
+                    else {
+                        this.ifElseBranchUpdateFunction(1, () => {
+                        });
+                    }
+                }, If);
+                If.pop();
+            };
+            this.forEachUpdateFunction(elmtId, this.getExpenseCategories(), forEachItemGenFunction, (category) => category.id, true, false);
+        }, ForEach);
+        ForEach.pop();
+        Column.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Button.createWithLabel('ä¿å­˜é¢„ç®—');
+            Button.debugLine("entry/src/main/ets/pages/BudgetSettingsPage.ets(235:9)", "entry");
+            Button.width('100%');
+            Button.height(48);
+            Button.fontSize(16);
+            Button.fontWeight(FontWeight.Bold);
+            Button.fontColor(AppTheme.colors.whiteText);
+            Button.backgroundColor(AppTheme.colors.primaryOrange);
+            Button.borderRadius(AppTheme.radius.button);
+            Button.onClick(() => this.saveSettings());
+        }, Button);
+        Button.pop();
+        Column.pop();
+        Scroll.pop();
+    }
+    rerender() {
+        this.updateDirtyElements();
+    }
+    static getEntryName() {
+        return "BudgetSettingsPage";
+    }
+}
+registerNamedRoute(() => new BudgetSettingsPage(undefined, {}), "", { bundleName: "com.xiaoyu.ledger", moduleName: "entry", pagePath: "pages/BudgetSettingsPage", pageFullPath: "entry/src/main/ets/pages/BudgetSettingsPage", integratedHsp: "false", moduleType: "followWithHap" });
+//# sourceMappingURL=BudgetSettingsPage.js.mapÂ–Ù>D:\HarmonyApp\XiaoyuLedger\entry\src\main\ets\pages\PageUi.etsÙDD:\HarmonyApp\XiaoyuLedger\entry\src\main\ets\models\RecordModel.etsÙ?D:\HarmonyApp\XiaoyuLedger\entry\src\main\ets\mock\MockData.etsÙHD:\HarmonyApp\XiaoyuLedger\entry\src\main\ets\services\BudgetService.etsÙJD:\HarmonyApp\XiaoyuLedger\entry\src\main\ets\services\CategoryService.etsÙ@D:\HarmonyApp\XiaoyuLedger\entry\src\main\ets\theme\AppTheme.etsÙJD:\HarmonyApp\XiaoyuLedger\entry\src\main\ets\pages\BudgetSettingsPage.etsÔrBšªmoduleName±isLocalDependency¯isNodeEntryFile§pkgPath±belongProjectPath§pkgNameªpkgVersion±dependencyPkgInfo°belongModulePath¬shouldEmitJs¥entryÃÂÙ D:\HarmonyApp\XiaoyuLedger\entryºD:\HarmonyApp\XiaoyuLedger¥entry¥1.0.0Ô  Ù D:\HarmonyApp\XiaoyuLedger\entryÃÃÚ$Kimport { common } from '@kit.AbilityKit';
+import { PageUi } from './PageUi';
+import { BudgetSettingsModel, CategoryBudgetModel } from '../models/BudgetModel';
+import { CategoryModel } from '../models/CategoryModel';
+import { RecordType } from '../models/RecordModel';
+import { MockData } from '../mock/MockData';
+import { BudgetService } from '../services/BudgetService';
+import { CategoryService } from '../services/CategoryService';
+import { AppTheme } from '../theme/AppTheme';
+
+// BudgetSettingsPage æä¾›æœˆé¢„ç®—å’Œæ”¯å‡ºåˆ†ç±»é¢„ç®—è®¾ç½®ã€‚
+@Entry
+@Component
+struct BudgetSettingsPage {
+  @State categories: CategoryModel[] = CategoryService.createDefaultCategories();
+  @State totalAmountText: string = '';
+  @State categoryBudgetTexts: string[] = [];
+
+  // aboutToAppear è¿›å…¥é¡µé¢æ—¶åŠ è½½æœ¬åœ°åˆ†ç±»å’Œé¢„ç®—è®¾ç½®ã€‚
+  aboutToAppear(): void {
+    let context = PageUi.getAbilityContext(this.getUIContext());
+    CategoryService.loadCategories(context)
+      .then((categories: CategoryModel[]) => {
+        this.categories = categories;
+        return BudgetService.loadSettings(context);
+      })
+      .then((settings: BudgetSettingsModel) => {
+        this.totalAmountText = settings.totalAmount > 0 ? MockData.formatAmount(settings.totalAmount) : '';
+        let texts: string[] = [];
+        this.getExpenseCategories().forEach((category: CategoryModel) => {
+          let amount = BudgetService.getCategoryBudget(settings, category.id);
+          texts.push(amount > 0 ? MockData.formatAmount(amount) : '');
+        });
+        this.categoryBudgetTexts = texts;
+      });
+  }
+
+  // getExpenseCategories è¿”å›žå¯ç”¨çš„æ”¯å‡ºåˆ†ç±»ã€‚
+  getExpenseCategories(): CategoryModel[] {
+    return CategoryService.getCategoriesByType(this.categories, RecordType.Expense, true);
+  }
+
+  // getCategoryBudgetText è¿”å›žåˆ†ç±»é¢„ç®—è¾“å…¥æ¡†æ–‡æœ¬ã€‚
+  getCategoryBudgetText(index: number): string {
+    if (index >= 0 && index < this.categoryBudgetTexts.length) {
+      return this.categoryBudgetTexts[index];
+    }
+    return '';
+  }
+
+  // updateCategoryBudgetText æ›´æ–°æŒ‡å®šåˆ†ç±»é¢„ç®—è¾“å…¥æ¡†æ–‡æœ¬ã€‚
+  updateCategoryBudgetText(index: number, value: string): void {
+    let texts: string[] = [];
+    this.getExpenseCategories().forEach((category: CategoryModel, itemIndex: number) => {
+      if (itemIndex === index) {
+        texts.push(value);
+      } else {
+        texts.push(this.getCategoryBudgetText(itemIndex));
+      }
+    });
+    this.categoryBudgetTexts = texts;
+  }
+
+  // parseAmount å°†é‡‘é¢è¾“å…¥è½¬æ¢ä¸ºé¢„ç®—é‡‘é¢ã€‚
+  parseAmount(value: string): number {
+    if (value.trim().length === 0) {
+      return 0;
+    }
+    let amount = Number(value);
+    if (isNaN(amount) || amount < 0) {
+      return -1;
+    }
+    return amount;
+  }
+
+  // saveSettings ä¿å­˜æœˆé¢„ç®—å’Œåˆ†ç±»é¢„ç®—ã€‚
+  saveSettings(): void {
+    let totalAmount = this.parseAmount(this.totalAmountText);
+    if (totalAmount < 0) {
+      PageUi.showToast(this.getUIContext(), 'è¯·è¾“å…¥æ­£ç¡®çš„æœˆé¢„ç®—é‡‘é¢');
+      return;
+    }
+    let categoryBudgets: CategoryBudgetModel[] = [];
+    let hasInvalidCategoryAmount = false;
+    this.getExpenseCategories().forEach((category: CategoryModel, index: number) => {
+      let amount = this.parseAmount(this.getCategoryBudgetText(index));
+      if (amount < 0) {
+        hasInvalidCategoryAmount = true;
+        return;
+      }
+      if (amount > 0) {
+        let budget: CategoryBudgetModel = {
+          categoryId: category.id,
+          categoryName: category.name,
+          categoryIcon: category.icon,
+          categoryColor: category.color,
+          amount: amount
+        };
+        categoryBudgets.push(budget);
+      }
+    });
+    if (hasInvalidCategoryAmount) {
+      PageUi.showToast(this.getUIContext(), 'è¯·è¾“å…¥æ­£ç¡®çš„åˆ†ç±»é¢„ç®—é‡‘é¢');
+      return;
+    }
+    let settings: BudgetSettingsModel = {
+      month: BudgetService.getCurrentMonthKey(),
+      totalAmount: totalAmount,
+      categoryBudgets: categoryBudgets,
+      updatedAt: MockData.getCurrentDateText() + ' 00:00:00'
+    };
+    BudgetService.saveSettings(PageUi.getAbilityContext(this.getUIContext()), settings)
+      .then(() => {
+        let currentVersion = AppStorage.get<number>('xiaoyu_data_refresh_version') ?? 0;
+        AppStorage.setOrCreate('xiaoyu_data_refresh_version', currentVersion + 1);
+        PageUi.showToast(this.getUIContext(), 'é¢„ç®—å·²ä¿å­˜');
+        PageUi.back(this.getUIContext());
+      })
+      .catch(() => {
+        PageUi.showToast(this.getUIContext(), 'ä¿å­˜å¤±è´¥ï¼Œè¯·ç¨åŽå†è¯•');
+      });
+  }
+
+  // categoryBudgetRow æ¸²æŸ“å•ä¸ªåˆ†ç±»é¢„ç®—è®¾ç½®é¡¹ã€‚
+  @Builder
+  categoryBudgetRow(category: CategoryModel, index: number) {
+    Row() {
+      Text(category.icon)
+        .fontSize(15)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(AppTheme.colors.titleText)
+        .textAlign(TextAlign.Center)
+        .width(38)
+        .height(38)
+        .borderRadius(19)
+        .backgroundColor(category.color);
+      Text(category.name)
+        .fontSize(15)
+        .fontColor(AppTheme.colors.titleText)
+        .layoutWeight(1)
+        .margin({ left: 12 });
+      TextInput({ text: this.getCategoryBudgetText(index), placeholder: '0.00' })
+        .width(112)
+        .height(38)
+        .fontSize(14)
+        .fontColor(AppTheme.colors.titleText)
+        .textAlign(TextAlign.End)
+        .backgroundColor(AppTheme.colors.lightOrangeBackground)
+        .borderRadius(12)
+        .padding({ left: 10, right: 10 })
+        .onChange((value: string) => this.updateCategoryBudgetText(index, value));
+    }
+    .width('100%')
+    .height(58)
+    .alignItems(VerticalAlign.Center);
+  }
+
+  // build ç»„åˆé¢„ç®—è®¾ç½®é¡µé¢ã€‚
+  build() {
+    Scroll() {
+      Column() {
+        Row() {
+          Text('â€¹')
+            .fontSize(30)
+            .fontColor(AppTheme.colors.titleText)
+            .width(40)
+            .height(40)
+            .textAlign(TextAlign.Center)
+            .onClick(() => PageUi.back(this.getUIContext()));
+          Text('é¢„ç®—è®¾ç½®')
+            .fontSize(20)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(AppTheme.colors.titleText)
+            .layoutWeight(1)
+            .textAlign(TextAlign.Center);
+          Blank().width(40);
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Center)
+        .margin({ bottom: 16 });
+
+        Column() {
+          Text(BudgetService.getCurrentMonthKey())
+            .fontSize(13)
+            .fontColor(AppTheme.colors.secondaryText)
+            .width('100%')
+            .margin({ bottom: 8 });
+          Text('æœˆæ€»é¢„ç®—')
+            .fontSize(16)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(AppTheme.colors.titleText)
+            .width('100%')
+            .margin({ bottom: 10 });
+          TextInput({ text: this.totalAmountText, placeholder: 'è®¾ç½®æœ¬æœˆæ€»é¢„ç®—' })
+            .width('100%')
+            .height(48)
+            .fontSize(20)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(AppTheme.colors.titleText)
+            .backgroundColor(AppTheme.colors.lightOrangeBackground)
+            .borderRadius(AppTheme.radius.input)
+            .padding({ left: 12, right: 12 })
+            .onChange((value: string) => {
+              this.totalAmountText = value;
+            });
+        }
+        .width('100%')
+        .padding(16)
+        .backgroundColor(AppTheme.colors.cardBackground)
+        .borderRadius(AppTheme.radius.card)
+        .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+        .margin({ bottom: 16 });
+
+        Column() {
+          Text('åˆ†ç±»é¢„ç®—')
+            .fontSize(16)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(AppTheme.colors.titleText)
+            .width('100%')
+            .margin({ bottom: 8 });
+          ForEach(this.getExpenseCategories(), (category: CategoryModel, index: number) => {
+            this.categoryBudgetRow(category, index);
+            if (index < this.getExpenseCategories().length - 1) {
+              Divider().height(1).color(AppTheme.colors.divider);
+            }
+          }, (category: CategoryModel) => category.id)
+        }
+        .width('100%')
+        .padding({ left: 16, right: 16, top: 16, bottom: 8 })
+        .backgroundColor(AppTheme.colors.cardBackground)
+        .borderRadius(AppTheme.radius.card)
+        .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+        .margin({ bottom: 18 });
+
+        Button('ä¿å­˜é¢„ç®—')
+          .width('100%')
+          .height(48)
+          .fontSize(16)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.whiteText)
+          .backgroundColor(AppTheme.colors.primaryOrange)
+          .borderRadius(AppTheme.radius.button)
+          .onClick(() => this.saveSettings());
+      }
+      .width('100%')
+      .padding({ left: 18, right: 18, top: 18, bottom: 24 })
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(AppTheme.colors.appBackground)
+  }
+}
+ÀÔrC–¨./PageUi¹../services/BudgetService°../mock/MockDataµ../models/RecordModel»../services/CategoryService±../theme/AppThemeÔrD—ªassertions¨external¢id¤meta±moduleSideEffectsªresolvedByµsyntheticNamedExportsAÂÙ>D:\HarmonyApp\XiaoyuLedger\entry\src\main\ets\pages\PageUi.etsAÃªoh-resolveÂDAÂÙHD:\HarmonyApp\XiaoyuLedger\entry\src\main\ets\services\BudgetService.etsAÃªoh-resolveÂDAÂÙ?D:\HarmonyApp\XiaoyuLedger\entry\src\main\ets\mock\MockData.etsAÃªoh-resolveÂDAÂÙDD:\HarmonyApp\XiaoyuLedger\entry\src\main\ets\models\RecordModel.etsAÃªoh-resolveÂDAÂÙJD:\HarmonyApp\XiaoyuLedger\entry\src\main\ets\services\CategoryService.etsAÃªoh-resolveÂDAÂÙ@D:\HarmonyApp\XiaoyuLedger\entry\src\main\ets\theme\AppTheme.etsAÃªoh-resolveÂ“ÔrE–§version¤fileªsourceRoot§sources¥names¨mappingsµBudgetSettingsPage.js ‘¶BudgetSettingsPage.etsÜq˜”   ” ”	 	” ” ” ”! !”" "˜”   ” ”	 	” ” ” ”2 2”3 3˜”   ” ”	 	” ” ” ”+ +”, ,˜”   ” ”	 	” ” ” ”9 9”: :˜”   ” ”	 	” ” ”   ”= =”> >˜”   ” ”	 	” ” ” ”, ,”- -’” ” ‘”  •”9 '”ÌH 6”ÌI 7”Ì` ÌN”Ìb ÌP’”> #”Ì@ %’”ÌB )”ÌD +‘” -’” 	” ’” 	” ’” 	” ’” 	” ’” 	” ’” 	” ’” ”& $’” ” ž” ” ” ” ” ” ”. *”/ +”3 /”4 0”Ì@ <”ÌB >”ÌC ?”ÌD Ì@—” ” ” ”& "”' #”. *”/ +—” ” ” ” ” (” *”! ,—” ” ” ” ” ”( $”) %™” ” ”  ”! ”- )”. *”5 1”6 2”7 3“” ”	 ”
+ —” ” ” ” ” *” ,” .Ü ” ” ” ”  ”# ”+ '”, (”7 3”: 6”; 7”< 8”= 9”> :”ÌF ÌB”ÌG ÌC”ÌS ÌO”ÌT ÌP”Ì\ ÌX”Ì] ÌY”Ìh Ìd”Ìi Ìe”Ìj Ìf”Ìk Ìg”Ìl Ìh”Ìn Ìj”Ìo Ìk–” ” ” ” ”  ” !œ” ” ” ”% !”' #”( $”/ +”0 ,”1 -”9 ÌD”; ÌF”= ÌHŸ” 
+” ” ” ”* $”+ %”< 6”= 7”ÌE ?”ÌG ÌA”ÌO ÌI”ÌP ÌJ”ÌR ÌL”ÌS ÌM”ÌT ÌNÜ ” 
+” ” ” ” ”! ”$ ”% ”&  ”' !”( "”0 *”1 +”= 7”> 8”ÌD >”ÌE ?”ÌF Ì@”ÌG ÌA”ÌH ÌB”ÌJ ÌD”ÌK ÌE”ÌL ÌF””  ”  	”  
+”  —” !” !” !”$ ! ”' !#”, !(”- !)”” "”	 "”
+ "” "	’” #” #’” %”& %$’” &” &Ü ” '” '” '” '”2 '.”3 '/”7 '3”8 '4”ÌB '>”ÌD 'Ì@”ÌN 'ÌJ”ÌO 'ÌK”ÌV 'ÌR”ÌX 'ÌT”Ì\ 'ÌX”Ì] 'ÌY”Ì^ 'ÌZ’” (” (’” *”) *'”” +” +” +” +%ž” ,” ,” ,” ,” ,” ,” ,”" ,”& ,"”' ,#”: ,6”; ,7”ÌA ,=”ÌC ,?™” -” -” -” -”+ -%”, -&”1 -+”2 -,”3 --‘”	 .”” /” /” /” /’” 0” 0’” 2”. 2,–” 3” 3” 3”" 3(”$ 3*”) 37–” 4” 4” 4” 4” 4” 4ž” 5” 5” 5	”! 5”# 5”$ 5 ”+ 5'”, 5(”- 5)”5 5Ì@”7 5ÌB”Ì@ 5ÌS”ÌB 5ÌU”ÌD 5ÌW–” 6” 6
+” 6” 6”# 6”% 6˜” 7” 7” 7” 7” 7”  7”! 7”" 7‘” 8‘” 8” 9” 9” 9” 9” 9” 9”  9”5 9-”6 9.”? 97”Ì@ 98”ÌA 99”ÌB 9:‘” :”” ;”	 ;”
+ ;” ;—” <” <” <	”  <”# <”( <$”) <%’” =” =’” ?”  ?”” Ì@” Ì@” Ì@” Ì@›” ÌA” ÌA” ÌA” ÌA” ÌA” ÌA” ÌA” ÌA”$ ÌA ”% ÌA!”' ÌA#”” ÌB” ÌB” ÌB” ÌB‘”	 ÌC™” ÌD” ÌD” ÌD” ÌD” ÌD” ÌD”! ÌD”" ÌD”# ÌD›” ÌE” ÌE” ÌE” ÌE” ÌE” ÌE” ÌE”# ÌE”& ÌE"”' ÌE#”) ÌE%•” ÌF” ÌF” ÌF” ÌF” ÌF‘”	 ÌG”” ÌH” ÌH” ÌH” ÌH’” ÌI” ÌI’” ÌK” ÌK’” ÌL” ÌL” ÌM” ÌM” ÌM” ÌM” ÌM” ÌM”* ÌM&”+ ÌM'”/ ÌM+”0 ÌM,”? ÌM;”Ì@ ÌM<”ÌA ÌM=–” ÌN” ÌN” ÌN” ÌN” ÌN” ÌN” ÌO” ÌO” ÌO” ÌO” ÌO”! ÌO”" ÌO”. ÌO(”0 ÌO*”2 ÌO,”? ÌO9”Ì@ ÌO:”ÌA ÌO;’” ÌP” ÌP‘”	 ÌQ–” ÌR” ÌR” ÌR” ÌR1”  ÌR3”! ÌR4–” ÌS” ÌS”$ ÌS ”' ÌS#”, ÌS(”- ÌS)ž” ÌT” ÌT” ÌT	”! ÌT”# ÌT”$ ÌT ”+ ÌT'”, ÌT(”- ÌT)”5 ÌTÌ@”7 ÌTÌB”< ÌTÌO”> ÌTÌQ”Ì@ ÌTÌSÜ ” ÌU” ÌU
+” ÌU” ÌU” ÌU” ÌU”) ÌU#”* ÌU$”. ÌU(”/ ÌU)”ÌD ÌU>”ÌE ÌU?”ÌJ ÌUÌD”ÌK ÌUÌE”ÌL ÌUÌF”ÌM ÌUÌG–” ÌV” ÌV
+” ÌV” ÌV” ÌV” ÌV•” ÌW”( ÌW ”+ ÌW#”/ ÌW'”0 ÌW(’” ÌX” ÌX‘” ÌY–” ÌZ” ÌZ
+” ÌZ” ÌZ” ÌZ” ÌZ”” Ì[” Ì[” Ì[” Ì[*–” Ì\
+” Ì\”  Ì\”( Ì\”) Ì\”+ Ì\!–” Ì]
+”  Ì]”" Ì]”* Ì] ”+ Ì]!”/ Ì]%–” Ì^
+”  Ì^”" Ì^”* Ì^ ”+ Ì^!”/ Ì^%–” Ì_
+”! Ì_”# Ì_”+ Ì_!”, Ì_"”1 Ì_'”” Ì`
+” Ì`” Ì`”" Ì`’” Ìa	” Ìa
+˜” Ìb” Ìb”  Ìb”$ Ìb”% Ìb”+ Ìb#”, Ìb$”- Ìb%‘” Ìc”” Ìd”	 Ìd”
+ Ìd” Ìd”” Ìe” Ìe”$ Ìe ”& Ìe"” Ìf” Ìf” Ìf” Ìf” Ìf”! Ìf”" Ìf”. Ìf(”0 Ìf*”2 Ìf,”Ì@ Ìf:”ÌA Ìf;”ÌB Ìf<’” Ìg” Ìg‘”	 Ìh”” Ìi” Ìi” Ìi” Ìi(—” Ìj” Ìj” Ìj”  Ìj”! Ìj”3 Ìj-”5 Ìj/”” Ìk” Ìk” Ìk”$ Ìk”” Ìl” Ìl” Ìl”, Ìl&™” Ìm” Ìm” Ìm” Ìm”  Ìm”2 Ìm,”4 Ìm.”7 Ìm1”ÌB Ìm<’”	 Ìn”
+ ÌnÜ ” Ìo” Ìo” Ìo”" Ìo”# Ìo”) Ìo%”* Ìo&”; Ìo7”< Ìo8”Ì@ Ìo<”ÌA Ìo=”ÌM ÌoÌI”ÌO ÌoÌK”ÌP ÌoÌL”ÌR ÌoÌN”ÌZ ÌoÌV”Ì[ ÌoÌW•” Ìp” Ìp” Ìp” Ìp” Ìp” Ìq” Ìq” Ìq”! Ìq”+ Ìq'”, Ìq(”/ Ìq+”0 Ìq4”ÌM ÌqÌQ”ÌN ÌqÌR”ÌR ÌqÌV”ÌS ÌqÌW”ÌT ÌqÌXœ” Ìr” Ìr” Ìr”" Ìr”# Ìr”Ì@ Ìr<”ÌB Ìr>”ÌP ÌrÌL”ÌS ÌrÌO”ÌT ÌrÌP”ÌU ÌrÌQ”ÌV ÌrÌR” Ìs” Ìs” Ìs” Ìs” Ìs”! Ìs”" Ìs”. Ìs*”0 Ìs,”2 Ìs.”9 Ìs5”: Ìs6”; Ìs7›” Ìt” Ìt” Ìt” Ìt” Ìt” Ìt” Ìt”) Ìt%”+ Ìt'”, Ìt(”- Ìt)“” Ìu”	 Ìu”
+ Ìu•” Ìv” Ìv” Ìv” Ìv” Ìv” Ìw” Ìw” Ìw” Ìw” Ìw”! Ìw”" Ìw”. Ìw*”0 Ìw,”2 Ìw.”> Ìw:”? Ìw;”Ì@ Ìw<”” Ìx”	 Ìx”
+ Ìx” Ìx	’” Ìy” Ìy’” Ì{”% Ì{#–” Ì}” Ì}” Ì}” Ì}+”  Ì}-”% Ì}:’” Ì~” Ì~–” Ì~” Ì~” Ì˜” Ì˜
+” Ì˜” Ì˜–” Ì~” Ì~” Ì™” Ì™” Ì™” Ì™˜” Ì~” Ì~” Ìš” Ìš” Ìš”( Ìš”) Ìš”/ Ìš$–” Ì” Ì
+” Ì”  Ì”! Ì”% Ì–” Ì” Ì
+” Ì€	” Ì€” Ì€” Ì€˜” Ì” Ì
+” Ì	” Ì” Ì”& Ì”' Ì”+ Ì#š” Ì” Ì
+” Ì‚	” Ì‚” Ì‚”# Ì‚”$ Ì‚”* Ì‚"”+ Ì‚#”4 Ì‚,˜” Ì” Ì
+” Ìƒ	” Ìƒ” Ìƒ”$ Ìƒ”% Ìƒ”+ Ìƒ#–” Ì” Ì
+” Ì„	” Ì„” Ì„” Ì„–” Ì” Ì
+” Ì…	” Ì…” Ì…” Ì…–” Ì” Ì
+” Ì†	” Ì†” Ì†”  Ì†˜” Ì” Ì
+” Ì‡	”  Ì‡”! Ì‡”) Ì‡!”* Ì‡"”/ Ì‡'’” Ì” Ì
+–” Ìˆ” Ìˆ
+” Ìˆ”  Ìˆ”! Ìˆ”% Ìˆ–” Ìˆ” Ìˆ
+” Ì‰	” Ì‰” Ì‰” Ì‰š” Ìˆ” Ìˆ
+” ÌŠ	” ÌŠ” ÌŠ”# ÌŠ”$ ÌŠ”* ÌŠ"”+ ÌŠ#”4 ÌŠ,–” Ìˆ” Ìˆ
+” Ì‹	” Ì‹” Ì‹” Ì‹š” Ìˆ” Ìˆ
+” ÌŒ	” ÌŒ” ÌŒ” ÌŒ” ÌŒ”  ÌŒ”" ÌŒ”$ ÌŒ’” Ìˆ” Ìˆ
+Ü ” Ì” Ì” Ì” Ì”# Ì”% Ì”) Ì”* Ì”? Ì2”Ì@ Ì3”ÌE Ì8”ÌF Ì9”ÌH Ì;”ÌS ÌÌF”ÌU ÌÌH”Ì[ ÌÌN”Ì] ÌÌP–” Ì” Ì” ÌŽ	” ÌŽ” ÌŽ” ÌŽ–” Ì” Ì” Ì	” Ì” Ì” Ì–” Ì” Ì” Ì	” Ì” Ì”! Ìš” Ì” Ì” Ì‘	” Ì‘”  Ì‘”( Ì‘”) Ì‘”/ Ì‘"”0 Ì‘#”9 Ì‘,˜” Ì” Ì” Ì’	” Ì’”  Ì’”) Ì’”* Ì’”- Ì’ š” Ì” Ì” Ì“	”% Ì“”& Ì“”. Ì“!”/ Ì“"”5 Ì“(”6 Ì“)”ÌK Ì“>–” Ì” Ì” Ì”	”" Ì””# Ì””% Ì”ž” Ì” Ì” Ì•	” Ì•” Ì•”  Ì•”$ Ì•”& Ì•”( Ì•”* Ì•”/ Ì•"”1 Ì•$”3 Ì•&”5 Ì•(Ü ” Ì” Ì” Ì–	” Ì–” Ì–”  Ì–”% Ì– ”' Ì–"”) Ì–$”* Ì–%”. Ì–)”/ Ì–*”ÌG Ì–ÌB”ÌH Ì–ÌC”ÌM Ì–ÌH”ÌO Ì–ÌJ”ÌT Ì–ÌO”ÌU Ì–ÌP’” Ì~” Ì~‘” Ì›’” Ì” Ì‘” Ìž’” ÌŸ” ÌŸ
+–” ÌŸ” ÌŸ
+” Ì÷” Ì÷
+” Ì÷” Ì÷–” ÌŸ” ÌŸ
+” Ìø” Ìø” Ìø”  Ìøš” ÌŸ” ÌŸ
+” Ìù”" Ìù”# Ìù”+ Ìù”, Ìù”2 Ìù$”3 Ìù%”Ì@ Ìù2’” Ì ” Ì –” Ì ” Ì ” Ìô” Ìô” Ìô” ÌôÜ ” Ì ” Ì ” Ìõ” Ìõ” Ìõ” Ìõ”! Ìõ”# Ìõ”% Ìõ”' Ìõ”, Ìõ ”. Ìõ"”0 Ìõ$”2 Ìõ&”5 Ìõ)”7 Ìõ+”9 Ìõ-”; Ìõ/”ÌA Ìõ5”ÌC Ìõ7”ÌE Ìõ9”ÌG Ìõ;’” Ì¡” Ì¡–” Ì¡” Ì¡” Ì±	” Ì±” Ì±” Ì±˜” Ì¡” Ì¡” Ì²	” Ì²” Ì²”( Ì²!”) Ì²"”/ Ì²(š” Ì¡” Ì¡” Ì³	” Ì³” Ì³” Ì³” Ì³”! Ì³”# Ì³”% Ì³”” Ì¢
+” Ì¢” Ì¢” Ì¢–” Ì¢
+” Ì¢” Ì£” Ì£” Ì£” Ì£š” Ì¢
+” Ì¢” Ì¤” Ì¤” Ì¤”# Ì¤”$ Ì¤ ”* Ì¤&”+ Ì¤'”4 Ì¤0–” Ì¢
+” Ì¢” Ì¥” Ì¥” Ì¥” Ì¥–” Ì¢
+” Ì¢” Ì¦” Ì¦” Ì¦” Ì¦˜” Ì¢
+” Ì¢” Ì§” Ì§” Ì§”$ Ì§ ”% Ì§!”+ Ì§'Ü ” Ì¢
+” Ì¢” Ì¨” Ì¨” Ì¨” Ì¨” Ì¨” Ì¨”% Ì¨!”& Ì¨"”* Ì¨&”+ Ì¨'”/ Ì¨+”0 Ì¨,”< Ì¨8”> Ì¨:”? Ì¨;’” Ì¢
+” Ì¢”” Ì©
+” Ì©” Ì©” Ì©–” Ì©
+” Ì©” Ìª” Ìª” Ìª” Ìª˜” Ì©
+” Ì©” Ì«” Ì«” Ì«”& Ì«"”' Ì«#”+ Ì«'š” Ì©
+” Ì©” Ì¬” Ì¬” Ì¬”# Ì¬”$ Ì¬ ”* Ì¬&”+ Ì¬'”4 Ì¬0–” Ì©
+” Ì©” Ì­” Ì­” Ì­” Ì­˜” Ì©
+” Ì©” Ì®” Ì®” Ì®”$ Ì® ”% Ì®!”+ Ì®'’” Ì©
+” Ì©’” Ì¯
+” Ì¯–” Ì¯
+” Ì¯” Ì¯” Ì¯” Ì¯” Ì¯’” Ì¯
+” Ì¯’” Ì¡” Ì¡’” Ìµ” Ìµ–” Ìµ” Ìµ” ÌÎ	” ÌÎ” ÌÎ” ÌÎ–” Ìµ” Ìµ” ÌÏ	” ÌÏ” ÌÏ” ÌÏš” Ìµ” Ìµ” ÌÐ	”" ÌÐ”# ÌÐ”+ ÌÐ!”, ÌÐ"”2 ÌÐ(”3 ÌÐ)”ÌA ÌÐ7š” Ìµ” Ìµ” ÌÑ	” ÌÑ”  ÌÑ”( ÌÑ”) ÌÑ”/ ÌÑ%”0 ÌÑ&”4 ÌÑ*Ü ” Ìµ” Ìµ” ÌÒ	” ÌÒ” ÌÒ” ÌÒ”" ÌÒ”$ ÌÒ”& ÌÒ”( ÌÒ”- ÌÒ#”/ ÌÒ%”7 ÌÒ-”8 ÌÒ.”> ÌÒ4”? ÌÒ5”ÌI ÌÒ?”ÌK ÌÒÌA”ÌR ÌÒÌH”ÌT ÌÒÌJ”ÌU ÌÒÌK”ÌW ÌÒÌM”Ì^ ÌÒÌT”Ì` ÌÒÌV”Ìa ÌÒÌW”Ìc ÌÒÌYš” Ìµ” Ìµ” ÌÓ	” ÌÓ” ÌÓ” ÌÓ”" ÌÓ”$ ÌÓ”& ÌÓ”( ÌÓ—” Ì¶
+” Ì¶” Ì¶”% Ì¶”& Ì¶”8 Ì¶/”: Ì¶1–” Ì¶
+” Ì¶” Ì·” Ì·” Ì·” Ì·š” Ì¶
+” Ì¶” Ì¸” Ì¸” Ì¸”# Ì¸”$ Ì¸ ”* Ì¸&”+ Ì¸'”8 Ì¸4–” Ì¶
+” Ì¶” Ì¹” Ì¹” Ì¹” Ì¹š” Ì¶
+” Ì¶” Ìº” Ìº” Ìº” Ìº”  Ìº”" Ìº”# Ìº”% Ìº!’” Ì¶
+” Ì¶”” Ì»
+” Ì»” Ì»” Ì»–” Ì»
+” Ì»” Ì¼” Ì¼” Ì¼” Ì¼˜” Ì»
+” Ì»” Ì½” Ì½” Ì½”& Ì½"”' Ì½#”+ Ì½'š” Ì»
+” Ì»” Ì¾” Ì¾” Ì¾”# Ì¾”$ Ì¾ ”* Ì¾&”+ Ì¾'”4 Ì¾0–” Ì»
+” Ì»” Ì¿” Ì¿” Ì¿” Ì¿š” Ì»
+” Ì»” ÌÀ” ÌÀ” ÌÀ” ÌÀ”  ÌÀ”" ÌÀ”$ ÌÀ ”& ÌÀ"’” Ì»
+” Ì»ž” ÌÁ
+” ÌÁ” ÌÁ” ÌÁ”# ÌÁ”% ÌÁ”) ÌÁ ”* ÌÁ!”9 ÌÁ0”; ÌÁ2”ÌF ÌÁ=”ÌH ÌÁ?”ÌQ ÌÁÌH”ÌS ÌÁÌJ–” ÌÁ
+” ÌÁ” ÌÂ” ÌÂ” ÌÂ”" ÌÂ–” ÌÁ
+” ÌÁ” ÌÃ” ÌÃ” ÌÃ” ÌÃ–” ÌÁ
+” ÌÁ” ÌÄ” ÌÄ” ÌÄ”! ÌÄ˜” ÌÁ
+” ÌÁ” ÌÅ”  ÌÅ”! ÌÅ”+ ÌÅ"”, ÌÅ#”0 ÌÅ'š” ÌÁ
+” ÌÁ” ÌÆ” ÌÆ”  ÌÆ”( ÌÆ”) ÌÆ ”/ ÌÆ&”0 ÌÆ'”9 ÌÆ0š” ÌÁ
+” ÌÁ” ÌÇ”% ÌÇ”& ÌÇ”. ÌÇ%”/ ÌÇ&”5 ÌÇ,”6 ÌÇ-”ÌK ÌÇÌBš” ÌÁ
+” ÌÁ” ÌÈ”" ÌÈ”# ÌÈ”+ ÌÈ"”, ÌÈ#”2 ÌÈ)”3 ÌÈ*”8 ÌÈ/ž” ÌÁ
+” ÌÁ” ÌÉ” ÌÉ” ÌÉ”  ÌÉ”$ ÌÉ”& ÌÉ”( ÌÉ”* ÌÉ!”/ ÌÉ&”1 ÌÉ(”3 ÌÉ*”5 ÌÉ,™” ÌÁ
+” ÌÁ” ÌÊ” ÌÊ” ÌÊ”  ÌÊ”% ÌÊ$”' ÌÊ&”) ÌÊ(—” ÌË” ÌË” ÌË”$ ÌË"”' ÌË%”, ÌË*”- ÌË+’” ÌÌ” ÌÌ’” Ìµ” Ìµ’” ÌÕ” ÌÕ–” ÌÕ” ÌÕ” Ìã	” Ìã” Ìã” ÌãÜ ” ÌÕ” ÌÕ” Ìä	” Ìä” Ìä” Ìä”! Ìä”# Ìä”% Ìä”' Ìä”, Ìä"”. Ìä$”0 Ìä&”2 Ìä(”5 Ìä+”7 Ìä-”9 Ìä/”; Ìä1”ÌA Ìä7”ÌC Ìä9”ÌD Ìä:”ÌF Ìä<š” ÌÕ” ÌÕ” Ìå	”" Ìå”# Ìå”+ Ìå!”, Ìå"”2 Ìå(”3 Ìå)”ÌA Ìå7š” ÌÕ” ÌÕ” Ìæ	” Ìæ”  Ìæ”( Ìæ”) Ìæ”/ Ìæ%”0 Ìæ&”4 Ìæ*Ü ” ÌÕ” ÌÕ” Ìç	” Ìç” Ìç” Ìç”" Ìç”$ Ìç”& Ìç”( Ìç”- Ìç#”/ Ìç%”7 Ìç-”8 Ìç.”> Ìç4”? Ìç5”ÌI Ìç?”ÌK ÌçÌA”ÌR ÌçÌH”ÌT ÌçÌJ”ÌU ÌçÌK”ÌW ÌçÌM”Ì^ ÌçÌT”Ì` ÌçÌV”Ìa ÌçÌW”Ìc ÌçÌYš” ÌÕ” ÌÕ” Ìè	” Ìè” Ìè” Ìè”" Ìè”$ Ìè”& Ìè”( Ìè”” ÌÖ
+” ÌÖ” ÌÖ” ÌÖ–” ÌÖ
+” ÌÖ” Ì×” Ì×” Ì×” Ì×˜” ÌÖ
+” ÌÖ” ÌØ” ÌØ” ÌØ”& ÌØ"”' ÌØ#”+ ÌØ'š” ÌÖ
+” ÌÖ” ÌÙ” ÌÙ” ÌÙ”# ÌÙ”$ ÌÙ ”* ÌÙ&”+ ÌÙ'”4 ÌÙ0–” ÌÖ
+” ÌÖ” ÌÚ” ÌÚ” ÌÚ” ÌÚš” ÌÖ
+” ÌÖ” ÌÛ” ÌÛ” ÌÛ” ÌÛ”  ÌÛ”" ÌÛ”# ÌÛ”% ÌÛ!’” ÌÖ
+” ÌÖ’” ÌÜ
+” ÌÜ’”3 ÌÜÌI”8 ÌÜÌV™” ÌÝ” ÌÝ” ÌÝ”& ÌÝ"”2 ÌÝ#”: ÌÝ+”< ÌÝ-”ÌA ÌÝ2”ÌB ÌÝ3” ÌÞ” ÌÞ” ÌÞ”  ÌÞ”$ ÌÞ”% ÌÞ”9 ÌÞ1”; ÌÞ3”< ÌÞ4”ÌB ÌÞ:”ÌE ÌÞ=”ÌF ÌÞ>”ÌH ÌÞÌ@’”  Ìß”' Ìß–”  Ìß”' Ìß”( Ìß”. Ìß”/ Ìß”0 Ìß š”  Ìß”' Ìß”( Ìß"”- Ìß'”. Ìß(”6 Ìß0”7 Ìß1”= Ìß7”> Ìß8”ÌE Ìß?‘” Ìà‘” Ìàž”/ ÌÜ”3 ÌÜ”4 ÌÜ”ÌH ÌÜ+”ÌJ ÌÜ-”Ìd Ìá”Ìe Ìá”Ìm Ìá%”Ìo Ìá'”Ìq Ìá)”Ìr Ìá*”Ìz Ìá2”Ì{ Ìá3”Ì} Ìá5’” ÌÜ
+” ÌÜ’” ÌÕ” ÌÕ”” Ìê” Ìê”# Ìê”) Ìê–” Ìê” Ìê” Ìë” Ìë” Ìë” Ìë–” Ìê” Ìê” Ìì” Ìì” Ìì” Ìì–” Ìê” Ìê” Ìí” Ìí” Ìí” Ìí˜” Ìê” Ìê” Ìî” Ìî” Ìî”( Ìî ”) Ìî!”- Ìî%š” Ìê” Ìê” Ìï” Ìï” Ìï”% Ìï”& Ìï”, Ìï$”- Ìï%”6 Ìï.š” Ìê” Ìê” Ìð”" Ìð”# Ìð”+ Ìð#”, Ìð$”2 Ìð*”3 Ìð+”Ì@ Ìð8š” Ìê” Ìê” Ìñ” Ìñ”  Ìñ”( Ìñ ”) Ìñ!”/ Ìñ'”0 Ìñ(”6 Ìñ.œ” Ìê” Ìê” Ìò” Ìò” Ìò” Ìò”  Ìò”! Ìò”% Ìò”& Ìò”2 Ìò*”4 Ìò,’” Ìê” Ìê’” Ì ” Ì ’” ÌŸ” ÌŸ
+‘” ÌúÔrF–§version¤file§sources®sourcesContent¥names¨mappingsÀ‘À‘ÀÜz‘”    ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”  	 ‘”  
+ ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”    ‘”  ! ‘”  " ‘”  # ‘”  $ ‘”  % ‘”  & ‘”  ' ‘”  ( ‘”  ) ‘”  * ‘”  + ‘”  , ‘”  - ‘”  . ‘”  / ‘”  0 ‘”  1 ‘”  2 ‘”  3 ‘”  4 ‘”  5 ‘”  6 ‘”  7 ‘”  8 ‘”  9 ‘”  : ‘”  ; ‘”  < ‘”  = ‘”  > ‘”  ? ‘”  Ì@ ‘”  ÌA ‘”  ÌB ‘”  ÌC ‘”  ÌD ‘”  ÌE ‘”  ÌF ‘”  ÌG ‘”  ÌH ‘”  ÌI ‘”  ÌJ ‘”  ÌK ‘”  ÌL ‘”  ÌM ‘”  ÌN ‘”  ÌO ‘”  ÌP ‘”  ÌQ ‘”  ÌR ‘”  ÌS ‘”  ÌT ‘”  ÌU ‘”  ÌV ‘”  ÌW ‘”  ÌX ‘”  ÌY ‘”  ÌZ ‘”  Ì[ ‘”  Ì\ ‘”  Ì] ‘”  Ì^ ‘”  Ì_ ‘”  Ì` ‘”  Ìa ‘”  Ìb ‘”  Ìc ‘”  Ìd ‘”  Ìe ‘”  Ìf ‘”  Ìg ‘”  Ìh ‘”  Ìi ‘”  Ìj ‘”  Ìk ‘”  Ìl ‘”  Ìm ‘”  Ìn ‘”  Ìo ‘”  Ìp ‘”  Ìq ‘”  Ìr ‘”  Ìs ‘”  Ìt ‘”  Ìu ‘”  Ìv ‘”  Ìw ‘”  Ìx ‘”  Ìy ‘”  Ìz ‘”  Ì{ ‘”  Ì| ‘”  Ì} ‘”  Ì~ ‘”  Ì ‘”  Ì€ ‘”  Ì ‘”  Ì‚ ‘”  Ìƒ ‘”  Ì„ ‘”  Ì… ‘”  Ì† ‘”  Ì‡ ‘”  Ìˆ ‘”  Ì‰ ‘”  ÌŠ ‘”  Ì‹ ‘”  ÌŒ ‘”  Ì ‘”  ÌŽ ‘”  Ì ‘”  Ì ‘”  Ì‘ ‘”  Ì’ ‘”  Ì“ ‘”  Ì” ‘”  Ì• ‘”  Ì– ‘”  Ì— ‘”  Ì˜ ‘”  Ì™ ‘”  Ìš ‘”  Ì› ‘”  Ìœ ‘”  Ì ‘”  Ìž ‘”  ÌŸ ‘”  Ì  ‘”  Ì¡ ‘”  Ì¢ ‘”  Ì£ ‘”  Ì¤ ‘”  Ì¥ ‘”  Ì¦ ‘”  Ì§ ‘”  Ì¨ ‘”  Ì© ‘”  Ìª ‘”  Ì« ‘”  Ì¬ ‘”  Ì­ ‘”  Ì® ‘”  Ì¯ ‘”  Ì° ‘”  Ì± ‘”  Ì² ‘”  Ì³ ‘”  Ì´ ‘”  Ìµ ‘”  Ì¶ ‘”  Ì· ‘”  Ì¸ ‘”  Ì¹ ‘”  Ìº ‘”  Ì» ‘”  Ì¼ ‘”  Ì½ ‘”  Ì¾ ‘”  Ì¿ ‘”  ÌÀ ‘”  ÌÁ ‘”  ÌÂ ‘”  ÌÃ ‘”  ÌÄ ‘”  ÌÅ ‘”  ÌÆ ‘”  ÌÇ ‘”  ÌÈ ‘”  ÌÉ ‘”  ÌÊ ‘”  ÌË ‘”  ÌÌ ‘”  ÌÍ ‘”  ÌÎ ‘”  ÌÏ ‘”  ÌÐ ‘”  ÌÑ ‘”  ÌÒ ‘”  ÌÓ ‘”  ÌÔ ‘”  ÌÕ ‘”  ÌÖ ‘”  Ì× ‘”  ÌØ ‘”  ÌÙ ‘”  ÌÚ ‘”  ÌÛ ‘”  ÌÜ ‘”  ÌÝ ‘”  ÌÞ ‘”  Ìß ‘”  Ìà ‘”  Ìá ‘”  Ìâ ‘”  Ìã ‘”  Ìä ‘”  Ìå ‘”  Ìæ ‘”  Ìç ‘”  Ìè ‘”  Ìé ‘”  Ìê ‘”  Ìë ‘”  Ìì ‘”  Ìí ‘”  Ìî ‘”  Ìï ‘”  Ìð ‘”  Ìñ ‘”  Ìò ‘”  Ìó ‘”  Ìô ‘”  Ìõ ‘”  Ìö ‘”  Ì÷ ‘”  Ìø ‘”  Ìù ‘”  Ìú ‘”  Ìû ‘”  Ìü ‘”  Ìý ‘”  Ìþ ‘”  Ìÿ ‘”  Í  ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í	 ‘”  Í
+ ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í  ‘”  Í! ‘”  Í" ‘”  Í# ‘”  Í$ ‘”  Í% ‘”  Í& ‘”  Í' ‘”  Í( ‘”  Í) ‘”  Í* ‘”  Í+ ‘”  Í, ‘”  Í- ‘”  Í. ‘”  Í/ ‘”  Í0 ‘”  Í1 ‘”  Í2 ‘”  Í3 ‘”  Í4 ‘”  Í5 ‘”  Í6 ‘”  Í7 ‘”  Í8 ‘”  Í9 ‘”  Í: ‘”  Í; ‘”  Í< ‘”  Í= ‘”  Í> ‘”  Í? ‘”  Í@ ‘”  ÍA ‘”  ÍB ‘”  ÍC ‘”  ÍD ‘”  ÍE ‘”  ÍF ‘”  ÍG ‘”  ÍH ‘”  ÍI ‘”  ÍJ ‘”  ÍK ‘”  ÍL ‘”  ÍM ‘”  ÍN ‘”  ÍO ‘”  ÍP ‘”  ÍQ ‘”  ÍR ‘”  ÍS ‘”  ÍT ‘”  ÍU ‘”  ÍV ‘”  ÍW ‘”  ÍX ‘”  ÍY ‘”  ÍZ ‘”  Í[ ‘”  Í\ ‘”  Í] ‘”  Í^ ‘”  Í_ ‘”  Í` ‘”  Ía ‘”  Íb ‘”  Íc ‘”  Íd ‘”  Íe ‘”  Íf ‘”  Íg ‘”  Íh ‘”  Íi ‘”  Íj ‘”  Ík ‘”  Íl ‘”  Ím ‘”  Ín ‘”  Ío ‘”  Íp ‘”  Íq ‘”  Ír ‘”  Ís ‘”  Ít ‘”  Íu ‘”  Ív ‘”  Íw ‘”  Íx ‘”  Íy ÔrG’§missing¦pluginÃ¦genAbcÂÔ  ÔrH”²dynamicImportCache¹exportAllDeclarationCache»exportNamedDeclarationCache«importCache–ÔrI•¤type¥start£endªspecifiers¦source±ImportDeclarationÌ€Ì¢‘ÔrJ•¤type¥start£end¨imported¥local¯ImportSpecifierÌ‰ÌÔrK”¤type¥start£end¤nameªIdentifierÌ‰Ì¦PageUiKªIdentifierÌ‰Ì¦PageUiÔrL•¤type¥start£end¥value£raw§LiteralÌ—Ì¡¨./PageUiª'./PageUi'I±ImportDeclarationÌ¤Ì×‘J¯ImportSpecifierÌ­Ì·KªIdentifierÌ­Ì·ªRecordTypeKªIdentifierÌ­Ì·ªRecordTypeL§LiteralÌ¿ÌÖµ../models/RecordModel·'../models/RecordModel'I±ImportDeclarationÌÙÍ‘J¯ImportSpecifierÌâÌêKªIdentifierÌâÌê¨MockDataKªIdentifierÌâÌê¨MockDataL§LiteralÌòÍ°../mock/MockData²'../mock/MockData'I±ImportDeclarationÍÍA‘J¯ImportSpecifierÍÍKªIdentifierÍÍ­BudgetServiceKªIdentifierÍÍ­BudgetServiceL§LiteralÍ%Í@¹../services/BudgetService»'../services/BudgetService'I±ImportDeclarationÍCÍ‘J¯ImportSpecifierÍLÍ[KªIdentifierÍLÍ[¯CategoryServiceKªIdentifierÍLÍ[¯CategoryServiceL§LiteralÍcÍ€»../services/CategoryService½'../services/CategoryService'I±ImportDeclarationÍƒÍ°‘J¯ImportSpecifierÍŒÍ”KªIdentifierÍŒÍ”¨AppThemeKªIdentifierÍŒÍ”¨AppThemeL§LiteralÍœÍ¯±../theme/AppTheme³'../theme/AppTheme'

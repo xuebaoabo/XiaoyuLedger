@@ -113,7 +113,8 @@ export struct ProfilePage {
         .width(36)
         .height(36)
         .borderRadius(18)
-        .backgroundColor(feature.color);
+        .backgroundColor(feature.color)
+        .border({ width: 1, color: AppTheme.colors.cardBorder });
       Text(feature.title)
         .fontSize(15)
         .fontColor(AppTheme.colors.titleText)
@@ -121,12 +122,12 @@ export struct ProfilePage {
         .margin({ left: 12 });
       Text('›')
         .fontSize(22)
-        .fontColor(AppTheme.colors.weakText);
+        .fontColor(AppTheme.colors.secondaryText);
     }
     .width('100%')
     .height(54)
     .alignItems(VerticalAlign.Center)
-    .onClick(() => this.openFeature(feature));
+        .onClick(() => this.openFeature(feature));
   }
 
   // build 组合我的页面内容。
@@ -141,15 +142,26 @@ export struct ProfilePage {
           .margin({ bottom: 18 });
 
         Row() {
-          Text(this.getAvatarText())
-            .fontSize(24)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(AppTheme.colors.whiteText)
-            .textAlign(TextAlign.Center)
-            .width(58)
-            .height(58)
-            .borderRadius(29)
-            .backgroundColor(AppTheme.colors.primaryOrange);
+          if (this.profileName === '未登录') {
+            Image($r('app.media.cute_home'))
+              .width(58)
+              .height(58)
+              .objectFit(ImageFit.Cover)
+              .borderRadius(29)
+              .clip(true)
+              .backgroundColor(AppTheme.colors.cardBackground)
+              .border({ width: 1, color: AppTheme.colors.cardBorder });
+          } else {
+            Text(this.getAvatarText())
+              .fontSize(24)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(AppTheme.colors.whiteText)
+              .textAlign(TextAlign.Center)
+              .width(58)
+              .height(58)
+              .borderRadius(29)
+              .backgroundColor(AppTheme.colors.primaryOrange);
+          }
           Column() {
             Text(this.profileName)
               .fontSize(18)
@@ -176,7 +188,8 @@ export struct ProfilePage {
         .padding(18)
         .backgroundColor(AppTheme.colors.cardBackground)
         .borderRadius(AppTheme.radius.heroCard)
-        .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+        .border({ width: 1, color: AppTheme.colors.cardBorder })
+        .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
         .margin({ bottom: 18 });
 
         Column() {
@@ -191,7 +204,8 @@ export struct ProfilePage {
         .padding({ left: 16, right: 16 })
         .backgroundColor(AppTheme.colors.cardBackground)
         .borderRadius(AppTheme.radius.card)
-        .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 });
+        .border({ width: 1, color: AppTheme.colors.cardBorder })
+        .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 });
 
         Text('记账 App v1.0.0')
           .fontSize(12)

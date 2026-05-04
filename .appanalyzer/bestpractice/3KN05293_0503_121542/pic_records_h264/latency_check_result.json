@@ -1,0 +1,31 @@
+{
+    "launch": [],
+    "transition": [
+        {
+            "startTime": 544250568,
+            "timestamp": "544250612",
+            "picPath": "D:\\HarmonyApp\\XiaoyuLedger\\.appanalyzer\\bestpractice\\3KN05293_0503_121542\\pic_records\\544250612.png"
+        },
+        {
+            "startTime": 544256449,
+            "timestamp": "544256493",
+            "picPath": "D:\\HarmonyApp\\XiaoyuLedger\\.appanalyzer\\bestpractice\\3KN05293_0503_121542\\pic_records\\544256493.png"
+        },
+        {
+            "startTime": 544262576,
+            "timestamp": "544262624",
+            "picPath": "D:\\HarmonyApp\\XiaoyuLedger\\.appanalyzer\\bestpractice\\3KN05293_0503_121542\\pic_records\\544262624.png"
+        },
+        {
+            "startTime": 544263405,
+            "timestamp": "544263452",
+            "picPath": "D:\\HarmonyApp\\XiaoyuLedger\\.appanalyzer\\bestpractice\\3KN05293_0503_121542\\pic_records\\544263452.png"
+        },
+        {
+            "startTime": 544264343,
+            "timestamp": "544264392",
+            "picPath": "D:\\HarmonyApp\\XiaoyuLedger\\.appanalyzer\\bestpractice\\3KN05293_0503_121542\\pic_records\\544264392.png"
+        }
+    ],
+    "video": []
+}
