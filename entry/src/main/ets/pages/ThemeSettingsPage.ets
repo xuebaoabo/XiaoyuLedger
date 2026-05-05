@@ -24,7 +24,7 @@ struct ThemeSettingsPage {
   @State importedThemes: ThemeConfig[] = [];
   @State renameThemeId: string = '';
   @State renameThemeName: string = '';
-  builtInThemes: ThemeConfig[] = ThemeManager.getBuiltInThemes();
+  @State builtInThemes: ThemeConfig[] = ThemeManager.getBuiltInThemes();
   themeColorOptions: string[] = AppTheme.getPrimaryColorOptions();
 
   // aboutToAppear 进入页面时加载本地主题和显示设置。
@@ -42,6 +42,7 @@ struct ThemeSettingsPage {
     let context = PageUi.getAbilityContext(this.getUIContext());
     ThemeManager.initialize(context)
       .then((theme: ThemeConfig) => {
+        this.builtInThemes = ThemeManager.getBuiltInThemes();
         this.selectedThemeId = theme.themeId;
         this.currentThemeName = theme.themeName;
         return ThemeSettingsService.loadSettings(context);
@@ -160,7 +161,7 @@ struct ThemeSettingsPage {
 
   // editTheme 进入主题编辑页，内置主题不允许直接编辑。
   editTheme(theme: ThemeConfig): void {
-    if (theme.themeId === AppTheme.cutePinkThemeId) {
+    if (theme.isBuiltIn) {
       PageUi.showToast(this.getUIContext(), '内置主题不能直接编辑，请先复制为自定义主题');
       return;
     }
@@ -207,7 +208,7 @@ struct ThemeSettingsPage {
 
   // startRenameTheme 开始重命名本地主题。
   startRenameTheme(theme: ThemeConfig): void {
-    if (theme.themeId === AppTheme.cutePinkThemeId) {
+    if (theme.isBuiltIn) {
       PageUi.showToast(this.getUIContext(), '内置主题不能重命名');
       return;
     }
@@ -255,7 +256,7 @@ struct ThemeSettingsPage {
   // exportThemePackage 选择导出位置并导出主题包，不包含账单或隐私数据。
   async exportThemePackage(theme: ThemeConfig): Promise<void> {
     try {
-      if (theme.themeId === AppTheme.cutePinkThemeId) {
+      if (theme.isBuiltIn) {
         PageUi.showToast(this.getUIContext(), '内置主题暂不支持导出');
         return;
       }
@@ -300,7 +301,7 @@ struct ThemeSettingsPage {
 
   // themeTypeText 返回主题类型展示文本。
   themeTypeText(theme: ThemeConfig): string {
-    if (theme.themeId === AppTheme.cutePinkThemeId) {
+    if (theme.isBuiltIn) {
       return '内置主题';
     }
     if (theme.themeId === AppTheme.customThemeId) {
@@ -565,11 +566,11 @@ struct ThemeSettingsPage {
         Flex({ wrap: FlexWrap.Wrap }) {
           this.actionButton(this.selectedThemeId === theme.themeId ? '使用中' : '使用', () => this.useTheme(theme), this.selectedThemeId === theme.themeId);
           this.actionButton('详情', () => this.openThemeDetail(theme), false);
-          if (theme.themeId !== AppTheme.cutePinkThemeId) {
+          if (!theme.isBuiltIn) {
             this.actionButton('编辑', () => this.editTheme(theme), false);
           }
           this.actionButton('复制', () => this.duplicateTheme(theme), false);
-          if (theme.themeId !== AppTheme.cutePinkThemeId) {
+          if (!theme.isBuiltIn) {
             this.actionButton('重命名', () => this.startRenameTheme(theme), false);
             this.actionButton('导出', () => this.exportThemePackage(theme), false);
             this.actionButton('删除', () => this.deleteTheme(theme), false);

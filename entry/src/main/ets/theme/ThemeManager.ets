@@ -1,5 +1,6 @@
 import { common } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
+import { buffer } from '@kit.ArkTS';
 import fs from '@ohos.file.fs';
 import zlib from '@ohos.zlib';
 import { ThemeConfig } from '../models/ThemeConfig';
@@ -29,6 +30,17 @@ export class ThemeManager {
   private static readonly packageVersion: number = 1;
   private static readonly maxPackageSize: number = 50 * 1024 * 1024;
   private static readonly maxImageSize: number = 10 * 1024 * 1024;
+  private static readonly builtInThemeFolders: string[] = [
+    'cute_pink',
+    'builtin_warm_life',
+    'builtin_journal_illustration',
+    'builtin_dopamine',
+    'builtin_guochao',
+    'builtin_neumorphism',
+    'builtin_professional'
+  ];
+  private static builtInThemes: ThemeConfig[] = AppTheme.getBuiltInThemes();
+  private static builtInThemesLoaded: boolean = false;
 
   static currentTheme: ThemeConfig = AppTheme.getDefaultTheme();
 
@@ -51,6 +63,7 @@ export class ThemeManager {
 
   // initialize 初始化当前主题，读取失败时自动回退内置粉色小熊。
   static async initialize(context: common.Context): Promise<ThemeConfig> {
+    ThemeManager.loadBuiltInThemePackages(context);
     let theme = await ThemeManager.loadCurrentTheme(context);
     AppTheme.applyThemeConfig(theme);
     return theme;
@@ -58,7 +71,7 @@ export class ThemeManager {
 
   // getBuiltInThemes 返回所有内置主题。
   static getBuiltInThemes(): ThemeConfig[] {
-    return AppTheme.getBuiltInThemes();
+    return ThemeManager.builtInThemes;
   }
 
   // getCurrentTheme 返回当前运行时主题。
@@ -68,8 +81,9 @@ export class ThemeManager {
 
   // getAllThemes 返回内置主题、我的主题和所有导入主题，损坏配置会被忽略。
   static async getAllThemes(context: common.Context): Promise<ThemeConfig[]> {
+    ThemeManager.loadBuiltInThemePackages(context);
     let themes: ThemeConfig[] = [];
-    AppTheme.getBuiltInThemes().forEach((theme: ThemeConfig) => themes.push(theme));
+    ThemeManager.getBuiltInThemes().forEach((theme: ThemeConfig) => themes.push(theme));
     let customTheme = await ThemeManager.getCustomTheme(context);
     if (customTheme !== null) {
       themes.push(AppTheme.mergeThemeWithFallback(customTheme));
@@ -103,7 +117,8 @@ export class ThemeManager {
 
   // getThemeById 根据 ID 读取原始主题配置，找不到时返回 null。
   static async getThemeById(context: common.Context, themeId: string): Promise<ThemeConfig | null> {
-    let builtInThemes = AppTheme.getBuiltInThemes();
+    ThemeManager.loadBuiltInThemePackages(context);
+    let builtInThemes = ThemeManager.getBuiltInThemes();
     for (let index = 0; index < builtInThemes.length; index++) {
       if (builtInThemes[index].themeId === themeId) {
         return builtInThemes[index];
@@ -216,15 +231,15 @@ export class ThemeManager {
 
   // getEditableTheme 读取可编辑主题，custom_theme 不存在时自动创建。
   static async getEditableTheme(context: common.Context, themeId: string): Promise<ThemeConfig> {
-    if (themeId === AppTheme.cutePinkThemeId) {
-      throw new Error('内置主题不能直接编辑，请先复制为自定义主题');
-    }
     if (themeId === AppTheme.customThemeId || themeId.length === 0) {
       return ThemeManager.getOrCreateCustomTheme(context);
     }
     let theme = await ThemeManager.getThemeById(context, themeId);
     if (theme === null) {
       throw new Error('主题不存在');
+    }
+    if (theme.isBuiltIn) {
+      throw new Error('内置主题不能直接编辑，请先复制为自定义主题');
     }
     return AppTheme.copyThemeConfig(theme);
   }
@@ -316,12 +331,12 @@ export class ThemeManager {
     let tempRoot = ThemeManager.getTempDir(context) + '/export_' + new Date().getTime().toString();
     let packagePath = tempRoot + '/theme_package.zip';
     try {
-      if (themeId === AppTheme.cutePinkThemeId) {
-        throw new Error('内置主题暂不支持导出');
-      }
       let rawTheme = await ThemeManager.getThemeById(context, themeId);
       if (rawTheme === null) {
         throw new Error('主题不存在');
+      }
+      if (rawTheme.isBuiltIn) {
+        throw new Error('内置主题暂不支持导出');
       }
       ThemeManager.ensureDir(tempRoot);
       let theme = await ThemeManager.getThemeWithFallback(context, themeId);
@@ -345,7 +360,8 @@ export class ThemeManager {
 
   // deleteTheme 删除自定义或导入主题，当前主题被删除时先回退粉色小熊。
   static async deleteTheme(context: common.Context, themeId: string): Promise<void> {
-    if (themeId === AppTheme.cutePinkThemeId) {
+    let targetTheme = await ThemeManager.getThemeById(context, themeId);
+    if (targetTheme !== null && targetTheme.isBuiltIn) {
       throw new Error('内置主题不能删除');
     }
     try {
@@ -394,9 +410,6 @@ export class ThemeManager {
 
   // renameTheme 修改本地主题名称，内置主题不允许重命名。
   static async renameTheme(context: common.Context, themeId: string, newName: string): Promise<ThemeConfig> {
-    if (themeId === AppTheme.cutePinkThemeId) {
-      throw new Error('内置主题不能重命名');
-    }
     let trimmedName = newName.trim();
     if (trimmedName.length === 0) {
       throw new Error('主题名称不能为空');
@@ -407,6 +420,9 @@ export class ThemeManager {
     let theme = await ThemeManager.getThemeById(context, themeId);
     if (theme === null) {
       throw new Error('主题不存在');
+    }
+    if (theme.isBuiltIn) {
+      throw new Error('内置主题不能重命名');
     }
     theme.themeName = trimmedName;
     theme.updatedAt = ThemeManager.nowText();
@@ -570,6 +586,84 @@ export class ThemeManager {
       console.error('[Theme] 主题列表保存失败：' + key);
       throw new Error('主题保存失败');
     }
+  }
+
+  // loadBuiltInThemePackages 从 rawfile/default_themes 加载随包内置主题，并复制图片到沙箱供 Image 使用。
+  private static loadBuiltInThemePackages(context: common.Context): void {
+    if (ThemeManager.builtInThemesLoaded) {
+      return;
+    }
+    let themes: ThemeConfig[] = [];
+    ThemeManager.builtInThemeFolders.forEach((folderName: string) => {
+      try {
+        let theme = ThemeManager.loadBuiltInThemeFolder(context, folderName);
+        if (theme !== null) {
+          themes.push(theme);
+        }
+      } catch (error) {
+        console.error('[Theme] 内置主题加载失败：' + folderName);
+      }
+    });
+    ThemeManager.builtInThemes = themes.length > 0 ? themes : AppTheme.getBuiltInThemes();
+    ThemeManager.builtInThemesLoaded = true;
+  }
+
+  // loadBuiltInThemeFolder 读取单个内置主题配置，并把相对图片路径改成本地沙箱路径。
+  private static loadBuiltInThemeFolder(context: common.Context, folderName: string): ThemeConfig | null {
+    let rawRoot = 'default_themes/' + folderName;
+    let themeJson = ThemeManager.readRawText(context, rawRoot + '/theme.json');
+    let rawTheme = JSON.parse(themeJson) as ThemeConfig;
+    ThemeManager.validatePackageJson(rawTheme);
+    let theme = AppTheme.copyThemeConfig(rawTheme);
+    theme.isBuiltIn = true;
+    theme.themePackageVersion = ThemeManager.packageVersion;
+    let targetDir = ThemeManager.getBuiltInThemeDir(context, theme.themeId);
+    ThemeManager.ensureDir(targetDir);
+    ThemeManager.rewriteBuiltInAssetPaths(context, rawRoot, theme, targetDir);
+    ThemeManager.writeText(targetDir + '/theme.json', JSON.stringify(theme));
+    return AppTheme.mergeThemeWithFallback(theme);
+  }
+
+  // rewriteBuiltInAssetPaths 复制 rawfile 图片到沙箱，保留每套主题内部同名文件。
+  private static rewriteBuiltInAssetPaths(context: common.Context, rawRoot: string, theme: ThemeConfig, targetDir: string): void {
+    ThemeManager.imageFields.forEach((item: ThemeImageField) => {
+      let packagePath = ThemeManager.getThemeImageValue(theme, item.fieldName);
+      if (packagePath.length === 0 || !packagePath.startsWith('assets/') || !ThemeManager.isSafeRelativePath(packagePath)) {
+        ThemeManager.setThemeImageValue(theme, item.fieldName, '');
+        return;
+      }
+      let extension = ThemeManager.getExtension(packagePath);
+      if (!ThemeManager.isSupportedImageExtension(extension)) {
+        ThemeManager.setThemeImageValue(theme, item.fieldName, '');
+        return;
+      }
+      try {
+        let rawFile = context.resourceManager.getRawFileContentSync(rawRoot + '/' + packagePath);
+        let rawBuffer = rawFile.buffer as ArrayBuffer;
+        if (rawBuffer.byteLength > ThemeManager.maxImageSize) {
+          ThemeManager.setThemeImageValue(theme, item.fieldName, '');
+          return;
+        }
+        let folderPath = targetDir + '/assets/' + item.folderName;
+        ThemeManager.ensureDir(folderPath);
+        let fileName = ThemeManager.sanitizeFileName(packagePath.substring(packagePath.lastIndexOf('/') + 1));
+        let destPath = folderPath + '/' + fileName;
+        ThemeManager.writeBuffer(destPath, rawBuffer);
+        ThemeManager.setThemeImageValue(theme, item.fieldName, 'file://' + destPath);
+      } catch (error) {
+        console.error('[Theme] 内置主题图片加载失败：' + rawRoot + '/' + packagePath);
+        ThemeManager.setThemeImageValue(theme, item.fieldName, '');
+      }
+    });
+  }
+
+  // readRawText 读取 rawfile 文本，保持 theme.json 为 UTF-8。
+  private static readRawText(context: common.Context, rawPath: string): string {
+    let rawFile = context.resourceManager.getRawFileContentSync(rawPath);
+    let rawBuffer = rawFile.buffer as ArrayBuffer;
+    let text = buffer.from(rawBuffer).toString();
+    let bom = String.fromCharCode(0xFEFF);
+    return text.startsWith(bom) ? text.substring(1) : text;
   }
 
   // validateThemePackage 校验 zip 大小、入口路径和资源格式，防止路径穿越。
@@ -1036,6 +1130,15 @@ export class ThemeManager {
     }
   }
 
+  private static writeBuffer(path: string, data: ArrayBuffer): void {
+    let file = fs.openSync(path, fs.OpenMode.WRITE_ONLY | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
+    try {
+      fs.writeSync(file.fd, data);
+    } finally {
+      fs.closeSync(file);
+    }
+  }
+
   // copyFileToSaveUri 将沙箱临时包写入文件选择器返回的保存 URI。
   private static copyFileToSaveUri(sourcePath: string, targetPath: string): void {
     try {
@@ -1160,6 +1263,10 @@ export class ThemeManager {
     return ThemeManager.getThemesRoot(context) + '/imported/' + ThemeManager.sanitizeThemeId(themeId);
   }
 
+  private static getBuiltInThemeDir(context: common.Context, themeId: string): string {
+    return ThemeManager.getThemesRoot(context) + '/builtin/' + ThemeManager.sanitizeThemeId(themeId);
+  }
+
   static sanitizeThemeId(themeId: string): string {
     let result = '';
     for (let index = 0; index < themeId.length; index++) {
@@ -1205,7 +1312,8 @@ export class ThemeManager {
 
   private static pathExists(path: string): boolean {
     try {
-      return fs.accessSync(path);
+      fs.accessSync(path);
+      return true;
     } catch (error) {
       return false;
     }

@@ -57,7 +57,7 @@ struct ThemeDetailPage {
 
   // themeTypeText 返回主题类型展示文本。
   themeTypeText(): string {
-    if (this.theme.themeId === AppTheme.cutePinkThemeId) {
+    if (this.theme.isBuiltIn) {
       return '内置主题';
     }
     if (this.theme.themeId === AppTheme.customThemeId) {
@@ -81,7 +81,7 @@ struct ThemeDetailPage {
 
   // editTheme 编辑非内置主题，内置主题需要先复制。
   editTheme(): void {
-    if (this.theme.themeId === AppTheme.cutePinkThemeId) {
+    if (this.theme.isBuiltIn) {
       PageUi.showToast(this.getUIContext(), '内置主题不能直接编辑，请先复制为自定义主题');
       return;
     }
@@ -120,7 +120,7 @@ struct ThemeDetailPage {
 
   // deleteTheme 删除当前本地主题，当前正在使用时会先回退粉色小熊。
   deleteTheme(): void {
-    if (this.theme.themeId === AppTheme.cutePinkThemeId) {
+    if (this.theme.isBuiltIn) {
       PageUi.showToast(this.getUIContext(), '内置主题不能删除');
       return;
     }
@@ -138,7 +138,7 @@ struct ThemeDetailPage {
   // exportThemePackage 导出当前主题包，不包含账单或隐私数据。
   async exportThemePackage(): Promise<void> {
     try {
-      if (this.theme.themeId === AppTheme.cutePinkThemeId) {
+      if (this.theme.isBuiltIn) {
         PageUi.showToast(this.getUIContext(), '内置主题暂不支持导出');
         return;
       }
@@ -329,7 +329,7 @@ struct ThemeDetailPage {
           .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
           .margin({ top: 16 });
 
-          if (this.isRenaming && this.theme.themeId !== AppTheme.cutePinkThemeId) {
+          if (this.isRenaming && !this.theme.isBuiltIn) {
             Row() {
               TextInput({ text: this.renameName, placeholder: '主题名称' })
                 .height(40)
@@ -360,7 +360,7 @@ struct ThemeDetailPage {
               .margin({ bottom: 2 });
             this.actionButton(this.selectedThemeId === this.theme.themeId ? '正在使用' : '使用该主题', () => this.useTheme(), true);
             this.actionButton('复制主题', () => this.duplicateTheme(), false);
-            if (this.theme.themeId !== AppTheme.cutePinkThemeId) {
+            if (!this.theme.isBuiltIn) {
               this.actionButton('编辑主题', () => this.editTheme(), false);
               this.actionButton('重命名主题', () => this.isRenaming = true, false);
               this.actionButton('导出主题包', () => this.exportThemePackage(), false);

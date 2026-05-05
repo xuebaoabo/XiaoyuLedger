@@ -277,9 +277,8 @@ export class AppTheme {
     if (AppTheme.isLocalPath(safeValue)) {
       try {
         let checkPath = safeValue.startsWith('file://') ? safeValue.substring(7) : safeValue;
-        if (fs.accessSync(checkPath)) {
-          return safeValue.startsWith('file://') ? safeValue : 'file://' + safeValue;
-        }
+        fs.accessSync(checkPath);
+        return safeValue.startsWith('file://') ? safeValue : 'file://' + safeValue;
       } catch (error) {
         console.error('[Theme] 主题图片不存在，已使用默认资源：' + safeValue);
       }

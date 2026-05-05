@@ -12,6 +12,9 @@ export struct HomePage {
   @Link records: LedgerRecord[];
   @Link accounts: AccountModel[];
   @Link hideAmounts: boolean;
+  @Prop themeRenderVersion: number = 0;
+  @Prop pageBackgroundImage: string = AppTheme.cutePinkTheme.pageBackgroundImage;
+  @Prop cardBackgroundImage: string = AppTheme.cutePinkTheme.cardBackgroundImage;
   // themeRefreshVersion 用于主题切换后刷新首页样式，不影响首页真实账单数据。
   @StorageLink('xiaoyu_theme_refresh_version') themeRefreshVersion: number = 0;
   private scroller: Scroller = new Scroller();
@@ -116,7 +119,7 @@ export struct HomePage {
     return AppTheme.colors.normalText;
   }
 
-  // getHomeCardBackgroundColor 首页普通卡片使用主题色，内置粉色主题保留原半透明白底效果。
+  // getHomeCardBackgroundColor 首页普通卡片背景图加载失败时使用主题色兜底。
   getHomeCardBackgroundColor(): string {
     if (AppTheme.currentTheme.themeId === AppTheme.cutePinkThemeId) {
       return '#B3FFFFFF';
@@ -205,7 +208,7 @@ export struct HomePage {
 
   build() {
     Stack() {
-      Image(AppTheme.getImageSource(AppTheme.currentTheme.pageBackgroundImage, AppTheme.cutePinkTheme.pageBackgroundImage))
+      Image(AppTheme.getImageSource(this.pageBackgroundImage, AppTheme.cutePinkTheme.pageBackgroundImage))
         .width('100%')
         .height('100%')
         .objectFit(ImageFit.Cover)
@@ -231,7 +234,7 @@ export struct HomePage {
           .margin({ bottom: 0 });
 
           Stack() {
-            Image(AppTheme.getImageSource(AppTheme.currentTheme.cardBackgroundImage, AppTheme.cutePinkTheme.cardBackgroundImage))
+            Image(AppTheme.getImageSource(this.cardBackgroundImage, AppTheme.cutePinkTheme.cardBackgroundImage))
               .width('100%')
               .height('100%')
               .objectFit(ImageFit.Cover)
@@ -544,7 +547,7 @@ export struct HomePage {
     }
     .width('100%')
     .height('100%')
-    .id('home_theme_' + this.themeRefreshVersion.toString())
+    .id('home_theme_' + this.themeRefreshVersion.toString() + '_' + this.themeRenderVersion.toString())
     .backgroundColor(AppTheme.colors.appBackground);
   }
 }

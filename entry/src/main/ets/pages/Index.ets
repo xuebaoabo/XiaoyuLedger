@@ -28,6 +28,11 @@ struct Index {
   @State categories: CategoryModel[] = CategoryService.createDefaultCategories();
   @State hideHomeAmounts: boolean = false;
   @State themePrimaryColor: string = AppTheme.defaultPrimaryColor;
+  @State themeReady: boolean = false;
+  @State currentThemeId: string = AppTheme.cutePinkThemeId;
+  @State currentPageBackgroundImage: string = AppTheme.cutePinkTheme.pageBackgroundImage;
+  @State currentCardBackgroundImage: string = AppTheme.cutePinkTheme.cardBackgroundImage;
+  @State themeRenderVersion: number = 0;
   @State billsEditingRecordId: string = '';
   @State billsDetailRecordId: string = '';
   @StorageLink('xiaoyu_data_refresh_version') @Watch('handleDataRefresh')
@@ -106,13 +111,23 @@ struct Index {
     ThemeManager.initialize(context)
       .then(() => ThemeSettingsService.loadSettings(context))
       .then((settings: ThemeSettings) => {
-        if (ThemeManager.getCurrentTheme().themeId === AppTheme.cutePinkThemeId) {
+        let currentTheme = ThemeManager.getCurrentTheme();
+        if (currentTheme.themeId === AppTheme.cutePinkThemeId) {
           AppTheme.applyPrimaryColor(settings.primaryColor);
         }
-        this.themePrimaryColor = settings.primaryColor;
+        this.currentThemeId = currentTheme.themeId;
+        this.currentPageBackgroundImage = currentTheme.pageBackgroundImage;
+        this.currentCardBackgroundImage = currentTheme.cardBackgroundImage;
+        this.themePrimaryColor = currentTheme.themeId === AppTheme.cutePinkThemeId ? settings.primaryColor : currentTheme.primaryColor;
+        this.themeRenderVersion = this.themeRenderVersion + 1;
+        this.themeReady = true;
         this.hideHomeAmounts = settings.hideHomeAmounts;
       })
       .catch(() => {
+        this.themeReady = true;
+        this.currentThemeId = AppTheme.cutePinkThemeId;
+        this.currentPageBackgroundImage = AppTheme.cutePinkTheme.pageBackgroundImage;
+        this.currentCardBackgroundImage = AppTheme.cutePinkTheme.cardBackgroundImage;
         PageUi.showToast(this.getUIContext(), '主题设置加载失败');
       });
   }
@@ -365,13 +380,23 @@ struct Index {
     //   this.selectedIndex = index;
     // });
 
-    HdsNavigation() {
+    if (!this.themeReady) {
+      Column() {
+      }
+      .width('100%')
+      .height('100%')
+      .backgroundColor(AppTheme.colors.appBackground)
+    } else {
+      HdsNavigation() {
       HdsTabs({ controller: this.controller }) {
         TabContent() {
           HomePage({
             records: $records,
             accounts: $accounts,
             hideAmounts: $hideHomeAmounts,
+            themeRenderVersion: this.themeRenderVersion,
+            pageBackgroundImage: this.currentPageBackgroundImage,
+            cardBackgroundImage: this.currentCardBackgroundImage,
             onSwitchTab: (index: number) => this.switchTab(index)
           })
         }
@@ -415,6 +440,7 @@ struct Index {
         .tabBar(this.createBottomTabBarStyle(MENU_CONFIG[4]))
       }
       .barOverlap(true)
+      .id('index_theme_' + this.currentThemeId + '_' + this.themeRenderVersion.toString())
       .vertical(false)
       .scrollable(false)
       .barPosition(BarPosition.End)
@@ -436,6 +462,7 @@ struct Index {
     .hideTitleBar(true)
     .hideBackButton(true)
     .ignoreLayoutSafeArea([LayoutSafeAreaType.SYSTEM], [LayoutSafeAreaEdge.BOTTOM])
+    }
 
 
   }
