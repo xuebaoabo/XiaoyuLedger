@@ -96,11 +96,24 @@ export struct ProfilePage {
       PageUi.pushUrl(this.getUIContext(), 'pages/ThemeSettingsPage');
       return;
     }
+    if (feature.title === '页面布局') {
+      PageUi.pushUrl(this.getUIContext(), 'pages/PageLayoutSettingsPage');
+      return;
+    }
     if (feature.title === '关于应用') {
       PageUi.pushUrl(this.getUIContext(), 'pages/AboutPage');
       return;
     }
     this.showComingSoon('后续支持' + feature.title);
+  }
+
+  // getPageLayoutFeature 返回页面布局设置入口。
+  getPageLayoutFeature(): ProfileFeature {
+    return {
+      title: '页面布局',
+      icon: '布',
+      color: AppTheme.colors.lightOrangeBackground
+    };
   }
 
   // featureRow 渲染我的页面功能入口。
@@ -195,6 +208,8 @@ export struct ProfilePage {
         .margin({ bottom: 18 });
 
         Column() {
+          this.featureRow(this.getPageLayoutFeature());
+          Divider().height(1).color(AppTheme.colors.divider);
           ForEach(MockData.profileFeatures, (feature: ProfileFeature, index: number) => {
             this.featureRow(feature);
             if (index < MockData.profileFeatures.length - 1) {

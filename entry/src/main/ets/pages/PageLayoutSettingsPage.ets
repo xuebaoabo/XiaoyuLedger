@@ -1,0 +1,233 @@
+import { PageUi } from './PageUi';
+import { PageCardLayoutConfig, PageCardLayoutItem } from '../models/PageCardLayoutModel';
+import { PageCardLayoutService } from '../services/PageCardLayoutService';
+import { AppTheme } from '../theme/AppTheme';
+
+// PageLayoutSettingsPage 提供页面卡片显示和顺序设置。
+@Entry
+@Component
+struct PageLayoutSettingsPage {
+  @State layoutItems: PageCardLayoutItem[] = [];
+  private homePageKey: string = 'home';
+
+  // aboutToAppear 进入页面时加载首页卡片布局。
+  aboutToAppear(): void {
+    this.loadLayout();
+  }
+
+  // loadLayout 读取首页布局配置。
+  loadLayout(): void {
+    PageCardLayoutService.loadPageLayout(PageUi.getAbilityContext(this.getUIContext()), this.homePageKey)
+      .then((config: PageCardLayoutConfig) => {
+        this.layoutItems = config.cards;
+      })
+      .catch(() => {
+        this.layoutItems = PageCardLayoutService.getDefaultLayout(this.homePageKey).cards;
+        PageUi.showToast(this.getUIContext(), '页面布局加载失败');
+      });
+  }
+
+  // toggleCardVisible 切换指定卡片显示状态并立即保存。
+  toggleCardVisible(index: number, visible: boolean): void {
+    let items = this.copyLayoutItems();
+    if (index < 0 || index >= items.length) {
+      return;
+    }
+    items[index].visible = visible;
+    this.saveLayout(items);
+  }
+
+  // moveCard 上移或下移指定卡片并立即保存。
+  moveCard(index: number, step: number): void {
+    let targetIndex = index + step;
+    let items = this.copyLayoutItems();
+    if (index < 0 || index >= items.length || targetIndex < 0 || targetIndex >= items.length) {
+      return;
+    }
+    let currentItem = items[index];
+    items[index] = items[targetIndex];
+    items[targetIndex] = currentItem;
+    this.saveLayout(this.reorderItems(items));
+  }
+
+  // resetLayout 恢复首页默认布局。
+  resetLayout(): void {
+    PageCardLayoutService.resetPageLayout(PageUi.getAbilityContext(this.getUIContext()), this.homePageKey)
+      .then((config: PageCardLayoutConfig) => {
+        this.layoutItems = config.cards;
+        this.notifyHomeLayoutChanged();
+        PageUi.showToast(this.getUIContext(), '已恢复默认布局');
+      })
+      .catch(() => {
+        PageUi.showToast(this.getUIContext(), '恢复默认布局失败');
+      });
+  }
+
+  // saveLayout 保存首页布局并通知首页刷新。
+  saveLayout(items: PageCardLayoutItem[]): void {
+    let config: PageCardLayoutConfig = {
+      pageKey: this.homePageKey,
+      cards: this.reorderItems(items),
+      updatedAt: new Date().toISOString()
+    };
+    PageCardLayoutService.savePageLayout(PageUi.getAbilityContext(this.getUIContext()), config)
+      .then(() => {
+        this.layoutItems = config.cards;
+        this.notifyHomeLayoutChanged();
+      })
+      .catch(() => {
+        PageUi.showToast(this.getUIContext(), '页面布局保存失败');
+      });
+  }
+
+  // notifyHomeLayoutChanged 通知首页重新读取卡片布局。
+  notifyHomeLayoutChanged(): void {
+    let currentVersion = AppStorage.get<number>('xiaoyu_card_layout_refresh_version') ?? 0;
+    AppStorage.setOrCreate('xiaoyu_card_layout_refresh_version', currentVersion + 1);
+  }
+
+  // copyLayoutItems 复制当前布局列表。
+  copyLayoutItems(): PageCardLayoutItem[] {
+    let items: PageCardLayoutItem[] = [];
+    this.layoutItems.forEach((item: PageCardLayoutItem) => {
+      items.push(this.copyLayoutItem(item));
+    });
+    return items;
+  }
+
+  // copyLayoutItem 复制单个卡片布局。
+  copyLayoutItem(item: PageCardLayoutItem): PageCardLayoutItem {
+    return {
+      pageKey: item.pageKey,
+      cardKey: item.cardKey,
+      title: item.title,
+      visible: item.visible,
+      order: item.order,
+      size: item.size
+    };
+  }
+
+  // reorderItems 按当前数组顺序重置 order。
+  reorderItems(items: PageCardLayoutItem[]): PageCardLayoutItem[] {
+    let result: PageCardLayoutItem[] = [];
+    items.forEach((item: PageCardLayoutItem, index: number) => {
+      let nextItem = this.copyLayoutItem(item);
+      nextItem.order = index + 1;
+      result.push(nextItem);
+    });
+    return result;
+  }
+
+  // layoutCardRow 渲染单个首页卡片布局设置项。
+  @Builder
+  layoutCardRow(item: PageCardLayoutItem, index: number) {
+    Row() {
+      Column() {
+        Text(item.title)
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(AppTheme.colors.titleText);
+        Text(item.visible ? '显示' : '隐藏')
+          .fontSize(12)
+          .fontColor(AppTheme.colors.secondaryText)
+          .margin({ top: 4 });
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start);
+
+      Toggle({ type: ToggleType.Switch, isOn: item.visible })
+        .selectedColor(AppTheme.colors.primaryOrange)
+        .onChange((isOn: boolean) => this.toggleCardVisible(index, isOn));
+
+      Button('上移')
+        .height(32)
+        .fontSize(12)
+        .fontColor(index > 0 ? AppTheme.colors.titleText : AppTheme.colors.secondaryText)
+        .backgroundColor(AppTheme.colors.lightOrangeBackground)
+        .borderRadius(16)
+        .padding({ left: 10, right: 10 })
+        .enabled(index > 0)
+        .margin({ left: 10 })
+        .onClick(() => this.moveCard(index, -1));
+
+      Button('下移')
+        .height(32)
+        .fontSize(12)
+        .fontColor(index < this.layoutItems.length - 1 ? AppTheme.colors.titleText : AppTheme.colors.secondaryText)
+        .backgroundColor(AppTheme.colors.lightOrangeBackground)
+        .borderRadius(16)
+        .padding({ left: 10, right: 10 })
+        .enabled(index < this.layoutItems.length - 1)
+        .margin({ left: 8 })
+        .onClick(() => this.moveCard(index, 1));
+    }
+    .width('100%')
+    .height(64)
+    .alignItems(VerticalAlign.Center);
+  }
+
+  // build 组合页面布局设置内容。
+  build() {
+    Scroll() {
+      Column() {
+        Row() {
+          Text('‹')
+            .fontSize(30)
+            .fontColor(AppTheme.colors.titleText)
+            .width(40)
+            .height(40)
+            .textAlign(TextAlign.Center)
+            .onClick(() => PageUi.back(this.getUIContext()));
+          Text('页面布局')
+            .fontSize(20)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(AppTheme.colors.titleText)
+            .layoutWeight(1)
+            .textAlign(TextAlign.Center);
+          Blank().width(40);
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Center)
+        .margin({ bottom: 16 });
+
+        Column() {
+          Text('首页布局')
+            .fontSize(16)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(AppTheme.colors.titleText)
+            .width('100%')
+            .margin({ bottom: 8 });
+
+          ForEach(this.layoutItems, (item: PageCardLayoutItem, index: number) => {
+            this.layoutCardRow(item, index);
+            if (index < this.layoutItems.length - 1) {
+              Divider().height(1).color(AppTheme.colors.divider);
+            }
+          }, (item: PageCardLayoutItem) => item.cardKey)
+        }
+        .width('100%')
+        .padding({ left: 16, right: 16, top: 16, bottom: 8 })
+        .backgroundColor(AppTheme.colors.cardBackground)
+        .borderRadius(AppTheme.radius.card)
+        .border({ width: 1, color: AppTheme.colors.cardBorder })
+        .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+        .margin({ bottom: 18 });
+
+        Button('恢复默认布局')
+          .width('100%')
+          .height(46)
+          .fontSize(15)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.whiteText)
+          .backgroundColor(AppTheme.colors.primaryOrange)
+          .borderRadius(AppTheme.radius.button)
+          .onClick(() => this.resetLayout());
+      }
+      .width('100%')
+      .padding({ left: 18, right: 18, top: 18, bottom: 24 })
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(AppTheme.colors.appBackground)
+  }
+}
