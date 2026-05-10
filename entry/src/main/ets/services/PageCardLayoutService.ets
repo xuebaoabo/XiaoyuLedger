@@ -29,12 +29,73 @@ export class PageCardLayoutService {
     await store.flush();
   }
 
+  // applyFreeLayoutMode 将指定页面切换为自由布局模式，并补齐自由布局坐标。
+  static async applyFreeLayoutMode(context: common.Context, pageKey: string): Promise<PageCardLayoutConfig> {
+    let currentConfig = await PageCardLayoutService.loadPageLayout(context, pageKey);
+    let config: PageCardLayoutConfig = {
+      pageKey: pageKey,
+      cards: currentConfig.cards,
+      layoutMode: 'free',
+      updatedAt: new Date().toISOString()
+    };
+    await PageCardLayoutService.savePageLayout(context, config);
+    return PageCardLayoutService.mergeWithDefaultLayout(pageKey, config);
+  }
+
+  // applyFlowLayoutMode 将指定页面切换为列表流式布局模式，保留自由布局坐标方便再次切换。
+  static async applyFlowLayoutMode(context: common.Context, pageKey: string): Promise<PageCardLayoutConfig> {
+    let currentConfig = await PageCardLayoutService.loadPageLayout(context, pageKey);
+    let config: PageCardLayoutConfig = {
+      pageKey: pageKey,
+      cards: currentConfig.cards,
+      layoutMode: 'flow',
+      updatedAt: new Date().toISOString()
+    };
+    await PageCardLayoutService.savePageLayout(context, config);
+    return PageCardLayoutService.mergeWithDefaultLayout(pageKey, config);
+  }
+
+  // resetFreeLayout 恢复指定页面的默认自由布局。
+  static async resetFreeLayout(context: common.Context, pageKey: string): Promise<PageCardLayoutConfig> {
+    let currentConfig = await PageCardLayoutService.loadPageLayout(context, pageKey);
+    let defaultConfig = PageCardLayoutService.getDefaultFreeLayout(pageKey);
+    let cards: PageCardLayoutItem[] = [];
+    defaultConfig.cards.forEach((defaultItem: PageCardLayoutItem) => {
+      let currentItem = PageCardLayoutService.findSavedItem(currentConfig, defaultItem.cardKey);
+      if (currentItem === undefined) {
+        cards.push(PageCardLayoutService.copyLayoutItem(defaultItem));
+      } else {
+        cards.push(PageCardLayoutService.normalizeLayoutItem(pageKey, defaultItem, {
+          pageKey: pageKey,
+          cardKey: defaultItem.cardKey,
+          title: defaultItem.title,
+          visible: currentItem.visible,
+          order: currentItem.order,
+          size: currentItem.size,
+          x: defaultItem.x,
+          y: defaultItem.y,
+          w: defaultItem.w,
+          h: defaultItem.h
+        }));
+      }
+    });
+    let config: PageCardLayoutConfig = {
+      pageKey: pageKey,
+      cards: cards,
+      layoutMode: 'free',
+      updatedAt: new Date().toISOString()
+    };
+    await PageCardLayoutService.savePageLayout(context, config);
+    return PageCardLayoutService.mergeWithDefaultLayout(pageKey, config);
+  }
+
   // resetPageLayout 恢复指定页面默认布局。
   static async resetPageLayout(context: common.Context, pageKey: string): Promise<PageCardLayoutConfig> {
     let defaultConfig = PageCardLayoutService.getDefaultLayout(pageKey);
     let config: PageCardLayoutConfig = {
       pageKey: defaultConfig.pageKey,
       cards: defaultConfig.cards,
+      layoutMode: 'flow',
       updatedAt: new Date().toISOString()
     };
     await PageCardLayoutService.savePageLayout(context, config);
@@ -46,31 +107,11 @@ export class PageCardLayoutService {
     if (pageKey === 'home') {
       return {
         pageKey: pageKey,
+        layoutMode: 'flow',
         cards: [
-          {
-            pageKey: pageKey,
-            cardKey: 'home_summary',
-            title: '本月收支',
-            visible: true,
-            order: 1,
-            size: 'large'
-          },
-          {
-            pageKey: pageKey,
-            cardKey: 'home_net_asset',
-            title: '净资产概览',
-            visible: true,
-            order: 2,
-            size: 'normal'
-          },
-          {
-            pageKey: pageKey,
-            cardKey: 'home_today_records',
-            title: '今日支出',
-            visible: true,
-            order: 3,
-            size: 'normal'
-          }
+          PageCardLayoutService.createDefaultItem(pageKey, 'home_summary', '本月收支', true, 1, 'large', 0, 0, 100, 180),
+          PageCardLayoutService.createDefaultItem(pageKey, 'home_net_asset', '净资产概览', true, 2, 'normal', 0, 196, 100, 220),
+          PageCardLayoutService.createDefaultItem(pageKey, 'home_today_records', '今日支出', true, 3, 'normal', 0, 432, 100, 220)
         ],
         updatedAt: ''
       };
@@ -78,31 +119,11 @@ export class PageCardLayoutService {
     if (pageKey === 'bills') {
       return {
         pageKey: pageKey,
+        layoutMode: 'flow',
         cards: [
-          {
-            pageKey: pageKey,
-            cardKey: 'bills_filter',
-            title: '筛选区域',
-            visible: true,
-            order: 1,
-            size: 'normal'
-          },
-          {
-            pageKey: pageKey,
-            cardKey: 'bills_summary',
-            title: '账单汇总',
-            visible: true,
-            order: 2,
-            size: 'large'
-          },
-          {
-            pageKey: pageKey,
-            cardKey: 'bills_list',
-            title: '账单列表',
-            visible: true,
-            order: 3,
-            size: 'normal'
-          }
+          PageCardLayoutService.createDefaultItem(pageKey, 'bills_filter', '筛选区域', true, 1, 'normal', 0, 0, 100, 170),
+          PageCardLayoutService.createDefaultItem(pageKey, 'bills_summary', '账单汇总', true, 2, 'large', 0, 186, 100, 110),
+          PageCardLayoutService.createDefaultItem(pageKey, 'bills_list', '账单列表', true, 3, 'normal', 0, 312, 100, 420)
         ],
         updatedAt: ''
       };
@@ -110,39 +131,12 @@ export class PageCardLayoutService {
     if (pageKey === 'statistics') {
       return {
         pageKey: pageKey,
+        layoutMode: 'flow',
         cards: [
-          {
-            pageKey: pageKey,
-            cardKey: 'statistics_overview',
-            title: '统计概览',
-            visible: true,
-            order: 1,
-            size: 'large'
-          },
-          {
-            pageKey: pageKey,
-            cardKey: 'statistics_trend',
-            title: '收支趋势',
-            visible: true,
-            order: 2,
-            size: 'normal'
-          },
-          {
-            pageKey: pageKey,
-            cardKey: 'statistics_category',
-            title: '分类统计',
-            visible: true,
-            order: 3,
-            size: 'normal'
-          },
-          {
-            pageKey: pageKey,
-            cardKey: 'statistics_account',
-            title: '账户统计',
-            visible: true,
-            order: 4,
-            size: 'normal'
-          }
+          PageCardLayoutService.createDefaultItem(pageKey, 'statistics_overview', '统计概览', true, 1, 'large', 0, 0, 100, 210),
+          PageCardLayoutService.createDefaultItem(pageKey, 'statistics_trend', '收支趋势', true, 2, 'normal', 0, 226, 100, 220),
+          PageCardLayoutService.createDefaultItem(pageKey, 'statistics_category', '分类统计', true, 3, 'normal', 0, 462, 100, 260),
+          PageCardLayoutService.createDefaultItem(pageKey, 'statistics_account', '账户统计', true, 4, 'normal', 0, 738, 100, 220)
         ],
         updatedAt: ''
       };
@@ -150,47 +144,13 @@ export class PageCardLayoutService {
     if (pageKey === 'profile') {
       return {
         pageKey: pageKey,
+        layoutMode: 'flow',
         cards: [
-          {
-            pageKey: pageKey,
-            cardKey: 'profile_user',
-            title: '用户信息',
-            visible: true,
-            order: 1,
-            size: 'normal'
-          },
-          {
-            pageKey: pageKey,
-            cardKey: 'profile_assets',
-            title: '资产管理',
-            visible: true,
-            order: 2,
-            size: 'normal'
-          },
-          {
-            pageKey: pageKey,
-            cardKey: 'profile_theme',
-            title: '主题设置',
-            visible: true,
-            order: 3,
-            size: 'normal'
-          },
-          {
-            pageKey: pageKey,
-            cardKey: 'profile_backup',
-            title: '数据备份',
-            visible: true,
-            order: 4,
-            size: 'normal'
-          },
-          {
-            pageKey: pageKey,
-            cardKey: 'profile_more',
-            title: '其他功能',
-            visible: true,
-            order: 5,
-            size: 'normal'
-          }
+          PageCardLayoutService.createDefaultItem(pageKey, 'profile_user', '用户信息', true, 1, 'normal', 0, 0, 100, 110),
+          PageCardLayoutService.createDefaultItem(pageKey, 'profile_assets', '资产管理', true, 2, 'normal', 0, 126, 100, 130),
+          PageCardLayoutService.createDefaultItem(pageKey, 'profile_theme', '主题设置', true, 3, 'normal', 0, 272, 100, 100),
+          PageCardLayoutService.createDefaultItem(pageKey, 'profile_backup', '数据备份', true, 4, 'normal', 0, 388, 100, 150),
+          PageCardLayoutService.createDefaultItem(pageKey, 'profile_more', '其他功能', true, 5, 'normal', 0, 554, 100, 260)
         ],
         updatedAt: ''
       };
@@ -198,6 +158,18 @@ export class PageCardLayoutService {
     return {
       pageKey: pageKey,
       cards: [],
+      layoutMode: 'flow',
+      updatedAt: ''
+    };
+  }
+
+  // getDefaultFreeLayout 返回指定页面的默认自由布局。
+  static getDefaultFreeLayout(pageKey: string): PageCardLayoutConfig {
+    let defaultConfig = PageCardLayoutService.getDefaultLayout(pageKey);
+    return {
+      pageKey: pageKey,
+      cards: PageCardLayoutService.copyLayoutItems(defaultConfig.cards),
+      layoutMode: 'free',
       updatedAt: ''
     };
   }
@@ -210,27 +182,29 @@ export class PageCardLayoutService {
   // mergeWithDefaultLayout 合并本地布局和默认布局，补齐新增卡片并忽略未知卡片。
   private static mergeWithDefaultLayout(pageKey: string, config: PageCardLayoutConfig): PageCardLayoutConfig {
     let defaultConfig = PageCardLayoutService.getDefaultLayout(pageKey);
+    let layoutMode = 'flow';
+    let updatedAt = '';
+    if (config !== undefined && config !== null) {
+      layoutMode = PageCardLayoutService.normalizeLayoutMode(config.layoutMode);
+      if (typeof config.updatedAt === 'string') {
+        updatedAt = config.updatedAt;
+      }
+    }
     let cards: PageCardLayoutItem[] = [];
     defaultConfig.cards.forEach((defaultItem: PageCardLayoutItem) => {
       let savedItem = PageCardLayoutService.findSavedItem(config, defaultItem.cardKey);
       if (savedItem === undefined) {
-        cards.push(PageCardLayoutService.copyLayoutItem(defaultItem));
+        cards.push(PageCardLayoutService.normalizeLayoutItem(pageKey, defaultItem, defaultItem));
       } else {
-        cards.push({
-          pageKey: pageKey,
-          cardKey: defaultItem.cardKey,
-          title: defaultItem.title,
-          visible: savedItem.visible === true,
-          order: typeof savedItem.order === 'number' ? savedItem.order : defaultItem.order,
-          size: PageCardLayoutService.normalizeSize(savedItem.size, defaultItem.size)
-        });
+        cards.push(PageCardLayoutService.normalizeLayoutItem(pageKey, defaultItem, savedItem));
       }
     });
     cards.sort((left: PageCardLayoutItem, right: PageCardLayoutItem) => left.order - right.order);
     return {
       pageKey: pageKey,
       cards: PageCardLayoutService.reorderCards(cards),
-      updatedAt: typeof config.updatedAt === 'string' ? config.updatedAt : ''
+      layoutMode: layoutMode,
+      updatedAt: updatedAt
     };
   }
 
@@ -250,30 +224,103 @@ export class PageCardLayoutService {
 
   // copyLayoutItem 复制卡片配置，避免直接复用对象引用。
   private static copyLayoutItem(item: PageCardLayoutItem): PageCardLayoutItem {
+    let width = PageCardLayoutService.normalizeWidth(item.w, 100);
     return {
       pageKey: item.pageKey,
       cardKey: item.cardKey,
       title: item.title,
       visible: item.visible,
       order: item.order,
-      size: PageCardLayoutService.normalizeSize(item.size, 'normal')
+      size: PageCardLayoutService.normalizeSize(item.size, 'normal'),
+      x: PageCardLayoutService.normalizeX(item.x, width),
+      y: PageCardLayoutService.normalizeY(item.y, 0),
+      w: width,
+      h: PageCardLayoutService.normalizeHeight(item.h, 120)
     };
+  }
+
+  // copyLayoutItems 复制卡片配置列表。
+  private static copyLayoutItems(items: PageCardLayoutItem[]): PageCardLayoutItem[] {
+    let result: PageCardLayoutItem[] = [];
+    items.forEach((item: PageCardLayoutItem) => {
+      result.push(PageCardLayoutService.copyLayoutItem(item));
+    });
+    return result;
   }
 
   // reorderCards 重新生成连续排序值，保证保存后的顺序稳定。
   private static reorderCards(cards: PageCardLayoutItem[]): PageCardLayoutItem[] {
     let result: PageCardLayoutItem[] = [];
     cards.forEach((item: PageCardLayoutItem, index: number) => {
+      let width = PageCardLayoutService.normalizeWidth(item.w, 100);
       result.push({
         pageKey: item.pageKey,
         cardKey: item.cardKey,
         title: item.title,
         visible: item.visible,
         order: index + 1,
-        size: PageCardLayoutService.normalizeSize(item.size, 'normal')
+        size: PageCardLayoutService.normalizeSize(item.size, 'normal'),
+        x: PageCardLayoutService.normalizeX(item.x, width),
+        y: PageCardLayoutService.normalizeY(item.y, 0),
+        w: width,
+        h: PageCardLayoutService.normalizeHeight(item.h, 120)
       });
     });
     return result;
+  }
+
+  // normalizeLayoutItem 补齐并校验单个卡片布局配置。
+  static normalizeLayoutItem(pageKey: string, defaultItem: PageCardLayoutItem, savedItem: PageCardLayoutItem): PageCardLayoutItem {
+    let width = PageCardLayoutService.normalizeWidth(savedItem.w, defaultItem.w);
+    let visible = defaultItem.visible;
+    if (typeof savedItem.visible === 'boolean') {
+      visible = savedItem.visible;
+    }
+    return {
+      pageKey: pageKey,
+      cardKey: defaultItem.cardKey,
+      title: defaultItem.title,
+      visible: visible,
+      order: PageCardLayoutService.normalizeOrder(savedItem.order, defaultItem.order),
+      size: PageCardLayoutService.normalizeSize(savedItem.size, defaultItem.size),
+      x: PageCardLayoutService.normalizeX(savedItem.x, width, defaultItem.x),
+      y: PageCardLayoutService.normalizeY(savedItem.y, defaultItem.y),
+      w: width,
+      h: PageCardLayoutService.normalizeHeight(savedItem.h, defaultItem.h)
+    };
+  }
+
+  // createDefaultItem 创建带默认自由布局坐标的卡片配置。
+  private static createDefaultItem(pageKey: string, cardKey: string, title: string, visible: boolean, order: number,
+    size: string, x: number, y: number, w: number, h: number): PageCardLayoutItem {
+    return {
+      pageKey: pageKey,
+      cardKey: cardKey,
+      title: title,
+      visible: visible,
+      order: order,
+      size: size,
+      x: x,
+      y: y,
+      w: w,
+      h: h
+    };
+  }
+
+  // normalizeLayoutMode 校验页面布局模式，旧配置默认回退列表模式。
+  private static normalizeLayoutMode(layoutMode: string): string {
+    if (layoutMode === 'free') {
+      return 'free';
+    }
+    return 'flow';
+  }
+
+  // normalizeOrder 校验排序值，非法时使用默认排序。
+  private static normalizeOrder(order: number, defaultOrder: number): number {
+    if (typeof order !== 'number' || isNaN(order) || order < 1) {
+      return defaultOrder;
+    }
+    return Math.floor(order);
   }
 
   // normalizeSize 校验卡片尺寸，缺失时使用默认值，非法值回退普通尺寸。
@@ -290,5 +337,66 @@ export class PageCardLayoutService {
   // isValidSize 判断是否为受支持的卡片尺寸。
   private static isValidSize(size: string): boolean {
     return size === 'large' || size === 'normal' || size === 'compact';
+  }
+
+  // normalizeWidth 校验自由布局宽度百分比。
+  private static normalizeWidth(width: number, defaultWidth: number): number {
+    let value = width;
+    if (typeof value !== 'number' || isNaN(value)) {
+      value = defaultWidth;
+    }
+    if (value < 40) {
+      return 40;
+    }
+    if (value > 100) {
+      return 100;
+    }
+    return Math.floor(value);
+  }
+
+  // normalizeX 校验自由布局横向位置百分比。
+  private static normalizeX(x: number, width: number, defaultX: number = 0): number {
+    let value = x;
+    if (typeof value !== 'number' || isNaN(value)) {
+      value = defaultX;
+    }
+    let maxX = 100 - width;
+    if (maxX < 0) {
+      maxX = 0;
+    }
+    if (value < 0) {
+      return 0;
+    }
+    if (value > maxX) {
+      return maxX;
+    }
+    return Math.floor(value);
+  }
+
+  // normalizeY 校验自由布局纵向位置。
+  private static normalizeY(y: number, defaultY: number): number {
+    let value = y;
+    if (typeof value !== 'number' || isNaN(value)) {
+      value = defaultY;
+    }
+    if (value < 0) {
+      return 0;
+    }
+    return Math.floor(value);
+  }
+
+  // normalizeHeight 校验自由布局高度。
+  private static normalizeHeight(height: number, defaultHeight: number): number {
+    let value = height;
+    if (typeof value !== 'number' || isNaN(value)) {
+      value = defaultHeight;
+    }
+    if (value < 80) {
+      return 80;
+    }
+    if (value > 800) {
+      return 800;
+    }
+    return Math.floor(value);
   }
 }

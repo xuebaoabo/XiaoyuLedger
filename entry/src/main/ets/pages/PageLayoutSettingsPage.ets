@@ -17,6 +17,7 @@ interface LayoutPageOption {
 struct PageLayoutSettingsPage {
   @State layoutItems: PageCardLayoutItem[] = [];
   @State currentPageKey: string = 'home';
+  @State layoutMode: string = 'flow';
   @State dragSourceIndex: number = -1;
   @State dragTargetIndex: number = -1;
   private pageOptions: LayoutPageOption[] = [
@@ -37,9 +38,12 @@ struct PageLayoutSettingsPage {
     PageCardLayoutService.loadPageLayout(PageUi.getAbilityContext(this.getUIContext()), this.currentPageKey)
       .then((config: PageCardLayoutConfig) => {
         this.layoutItems = config.cards;
+        this.layoutMode = config.layoutMode === 'free' ? 'free' : 'flow';
       })
       .catch(() => {
-        this.layoutItems = PageCardLayoutService.getDefaultLayout(this.currentPageKey).cards;
+        let defaultConfig = PageCardLayoutService.getDefaultLayout(this.currentPageKey);
+        this.layoutItems = defaultConfig.cards;
+        this.layoutMode = 'flow';
         PageUi.showToast(this.getUIContext(), '页面布局加载失败');
       });
   }
@@ -82,6 +86,30 @@ struct PageLayoutSettingsPage {
     }
     items[index].size = size;
     this.saveLayout(items);
+  }
+
+  // switchLayoutMode 切换当前页面的布局编辑模式。
+  switchLayoutMode(mode: string): void {
+    if (this.layoutMode === mode) {
+      return;
+    }
+    if (mode === 'free') {
+      PageCardLayoutService.applyFreeLayoutMode(PageUi.getAbilityContext(this.getUIContext()), this.currentPageKey)
+        .then((config: PageCardLayoutConfig) => {
+          this.layoutItems = config.cards;
+          this.layoutMode = config.layoutMode;
+          this.notifyPageLayoutChanged();
+        })
+        .catch(() => PageUi.showToast(this.getUIContext(), '切换自由布局失败'));
+      return;
+    }
+    PageCardLayoutService.applyFlowLayoutMode(PageUi.getAbilityContext(this.getUIContext()), this.currentPageKey)
+      .then((config: PageCardLayoutConfig) => {
+        this.layoutItems = config.cards;
+        this.layoutMode = config.layoutMode;
+        this.notifyPageLayoutChanged();
+      })
+      .catch(() => PageUi.showToast(this.getUIContext(), '切换列表布局失败'));
   }
 
   // moveCard 上移或下移指定卡片并立即保存。
@@ -151,6 +179,7 @@ struct PageLayoutSettingsPage {
     PageCardLayoutService.resetPageLayout(PageUi.getAbilityContext(this.getUIContext()), this.currentPageKey)
       .then((config: PageCardLayoutConfig) => {
         this.layoutItems = config.cards;
+        this.layoutMode = config.layoutMode;
         this.notifyPageLayoutChanged();
         PageUi.showToast(this.getUIContext(), '已恢复默认布局');
       })
@@ -159,11 +188,27 @@ struct PageLayoutSettingsPage {
       });
   }
 
+  // resetFreeLayout 恢复当前页面默认自由布局坐标。
+  resetFreeLayout(): void {
+    this.clearDragSort();
+    PageCardLayoutService.resetFreeLayout(PageUi.getAbilityContext(this.getUIContext()), this.currentPageKey)
+      .then((config: PageCardLayoutConfig) => {
+        this.layoutItems = config.cards;
+        this.layoutMode = config.layoutMode;
+        this.notifyPageLayoutChanged();
+        PageUi.showToast(this.getUIContext(), '已恢复默认自由布局');
+      })
+      .catch(() => {
+        PageUi.showToast(this.getUIContext(), '恢复默认自由布局失败');
+      });
+  }
+
   // saveLayout 保存当前页面布局并通知页面刷新。
   saveLayout(items: PageCardLayoutItem[]): void {
     let config: PageCardLayoutConfig = {
       pageKey: this.currentPageKey,
       cards: this.reorderItems(items),
+      layoutMode: this.layoutMode,
       updatedAt: new Date().toISOString()
     };
     PageCardLayoutService.savePageLayout(PageUi.getAbilityContext(this.getUIContext()), config)
@@ -199,7 +244,11 @@ struct PageLayoutSettingsPage {
       title: item.title,
       visible: item.visible,
       order: item.order,
-      size: item.size
+      size: item.size,
+      x: item.x,
+      y: item.y,
+      w: item.w,
+      h: item.h
     };
   }
 
@@ -225,6 +274,97 @@ struct PageLayoutSettingsPage {
     return '普通';
   }
 
+  // getFreeCanvasHeight 根据自由布局卡片底部位置计算画布高度。
+  getFreeCanvasHeight(): number {
+    let maxBottom = 720;
+    this.layoutItems.forEach((item: PageCardLayoutItem) => {
+      if (!item.visible) {
+        return;
+      }
+      let bottom = item.y + item.h + 24;
+      if (bottom > maxBottom) {
+        maxBottom = bottom;
+      }
+    });
+    return maxBottom;
+  }
+
+  // getFreeLayoutInfo 返回自由布局坐标信息。
+  getFreeLayoutInfo(item: PageCardLayoutItem): string {
+    return 'x ' + item.x.toString() + '% · y ' + item.y.toString() + ' · w ' +
+      item.w.toString() + '% · h ' + item.h.toString();
+  }
+
+  // moveFreeCard 按步进移动自由布局卡片位置。
+  moveFreeCard(index: number, deltaX: number, deltaY: number): void {
+    this.updateFreeCardFrame(index, deltaX, deltaY, 0, 0);
+  }
+
+  // resizeFreeCard 按步进调整自由布局卡片宽高。
+  resizeFreeCard(index: number, deltaW: number, deltaH: number): void {
+    this.updateFreeCardFrame(index, 0, 0, deltaW, deltaH);
+  }
+
+  // updateFreeCardFrame 更新自由布局卡片的位置和尺寸并保存。
+  updateFreeCardFrame(index: number, deltaX: number, deltaY: number, deltaW: number, deltaH: number): void {
+    let items = this.copyLayoutItems();
+    if (index < 0 || index >= items.length) {
+      return;
+    }
+    let item = items[index];
+    let nextW = this.clampFreeWidth(item.w + deltaW);
+    item.w = nextW;
+    item.x = this.clampFreeX(item.x + deltaX, nextW);
+    item.y = this.clampFreeY(item.y + deltaY);
+    item.h = this.clampFreeHeight(item.h + deltaH);
+    this.saveLayout(items);
+  }
+
+  // clampFreeX 限制自由布局横向位置，避免卡片超出画布右侧。
+  clampFreeX(x: number, w: number): number {
+    let maxX = 100 - w;
+    if (maxX < 0) {
+      maxX = 0;
+    }
+    if (x < 0) {
+      return 0;
+    }
+    if (x > maxX) {
+      return maxX;
+    }
+    return x;
+  }
+
+  // clampFreeY 限制自由布局纵向位置。
+  clampFreeY(y: number): number {
+    if (y < 0) {
+      return 0;
+    }
+    return y;
+  }
+
+  // clampFreeWidth 限制自由布局宽度百分比。
+  clampFreeWidth(w: number): number {
+    if (w < 40) {
+      return 40;
+    }
+    if (w > 100) {
+      return 100;
+    }
+    return w;
+  }
+
+  // clampFreeHeight 限制自由布局高度。
+  clampFreeHeight(h: number): number {
+    if (h < 80) {
+      return 80;
+    }
+    if (h > 800) {
+      return 800;
+    }
+    return h;
+  }
+
   // pageOptionButton 渲染页面切换按钮。
   @Builder
   pageOptionButton(option: LayoutPageOption) {
@@ -238,6 +378,21 @@ struct PageLayoutSettingsPage {
       .borderRadius(18)
       .backgroundColor(this.currentPageKey === option.pageKey ? AppTheme.colors.primaryOrange : AppTheme.colors.lightOrangeBackground)
       .onClick(() => this.switchPage(option.pageKey));
+  }
+
+  // layoutModeButton 渲染列表模式和自由模式切换按钮。
+  @Builder
+  layoutModeButton(mode: string, title: string) {
+    Text(title)
+      .fontSize(14)
+      .fontWeight(this.layoutMode === mode ? FontWeight.Bold : FontWeight.Regular)
+      .fontColor(this.layoutMode === mode ? AppTheme.colors.whiteText : AppTheme.colors.normalText)
+      .textAlign(TextAlign.Center)
+      .height(34)
+      .layoutWeight(1)
+      .borderRadius(17)
+      .backgroundColor(this.layoutMode === mode ? AppTheme.colors.primaryOrange : AppTheme.colors.lightOrangeBackground)
+      .onClick(() => this.switchLayoutMode(mode));
   }
 
   // sizeOptionButton 渲染卡片尺寸选择按钮。
@@ -272,6 +427,176 @@ struct PageLayoutSettingsPage {
     .backgroundColor(AppTheme.colors.cardBackground)
     .borderRadius(12)
     .border({ width: 1, color: AppTheme.colors.primaryOrange });
+  }
+
+  // freePreviewCard 渲染自由布局画布中的卡片预览。
+  @Builder
+  freePreviewCard(item: PageCardLayoutItem, index: number) {
+    Column() {
+      Row() {
+        Text(item.title)
+          .fontSize(14)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.titleText)
+          .layoutWeight(1)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis });
+        Text(this.getSizeTitle(item.size))
+          .fontSize(11)
+          .fontColor(AppTheme.colors.primaryOrange)
+          .padding({ left: 8, right: 8, top: 3, bottom: 3 })
+          .borderRadius(10)
+          .backgroundColor(AppTheme.colors.lightOrangeBackground);
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center);
+
+      Text(this.getFreeLayoutInfo(item))
+        .fontSize(11)
+        .fontColor(AppTheme.colors.secondaryText)
+        .width('100%')
+        .margin({ top: 8 });
+
+      Text('使用下方按钮调整位置和大小')
+        .fontSize(11)
+        .fontColor(AppTheme.colors.weakText)
+        .width('100%')
+        .margin({ top: 6 });
+    }
+    .width(item.w.toString() + '%')
+    .height(item.h)
+    .padding(12)
+    .backgroundColor(AppTheme.colors.cardBackground)
+    .borderRadius(14)
+    .border({ width: 1, color: AppTheme.colors.primaryOrange })
+    .shadow({ radius: 8, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 3 })
+    .clip(true)
+    .position({ x: item.x.toString() + '%', y: item.y })
+    .onClick(() => this.updateDragTarget(index));
+  }
+
+  // freeCardControlRow 渲染自由布局卡片控制区。
+  @Builder
+  freeCardControlRow(item: PageCardLayoutItem, index: number) {
+    Column() {
+      Row() {
+        Column() {
+          Text(item.title)
+            .fontSize(15)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(AppTheme.colors.titleText);
+          Text(this.getFreeLayoutInfo(item))
+            .fontSize(11)
+            .fontColor(AppTheme.colors.secondaryText)
+            .margin({ top: 4 });
+        }
+        .layoutWeight(1)
+        .alignItems(HorizontalAlign.Start);
+
+        Toggle({ type: ToggleType.Switch, isOn: item.visible })
+          .selectedColor(AppTheme.colors.primaryOrange)
+          .onChange((isOn: boolean) => this.toggleCardVisible(index, isOn));
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center);
+
+      Row() {
+        Text('大小')
+          .fontSize(12)
+          .fontColor(AppTheme.colors.secondaryText)
+          .margin({ right: 10 });
+        this.sizeOptionButton(item, index, 'large', '大');
+        Blank().width(8);
+        this.sizeOptionButton(item, index, 'normal', '普通');
+        Blank().width(8);
+        this.sizeOptionButton(item, index, 'compact', '紧凑');
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+      .margin({ top: 10 });
+
+      Row() {
+        Button('左')
+          .height(30)
+          .fontSize(12)
+          .fontColor(AppTheme.colors.normalText)
+          .backgroundColor(AppTheme.colors.lightOrangeBackground)
+          .borderRadius(15)
+          .layoutWeight(1)
+          .onClick(() => this.moveFreeCard(index, -5, 0));
+        Button('右')
+          .height(30)
+          .fontSize(12)
+          .fontColor(AppTheme.colors.normalText)
+          .backgroundColor(AppTheme.colors.lightOrangeBackground)
+          .borderRadius(15)
+          .layoutWeight(1)
+          .margin({ left: 8 })
+          .onClick(() => this.moveFreeCard(index, 5, 0));
+        Button('上')
+          .height(30)
+          .fontSize(12)
+          .fontColor(AppTheme.colors.normalText)
+          .backgroundColor(AppTheme.colors.lightOrangeBackground)
+          .borderRadius(15)
+          .layoutWeight(1)
+          .margin({ left: 8 })
+          .onClick(() => this.moveFreeCard(index, 0, -20));
+        Button('下')
+          .height(30)
+          .fontSize(12)
+          .fontColor(AppTheme.colors.normalText)
+          .backgroundColor(AppTheme.colors.lightOrangeBackground)
+          .borderRadius(15)
+          .layoutWeight(1)
+          .margin({ left: 8 })
+          .onClick(() => this.moveFreeCard(index, 0, 20));
+      }
+      .width('100%')
+      .margin({ top: 10 });
+
+      Row() {
+        Button('变宽')
+          .height(30)
+          .fontSize(12)
+          .fontColor(AppTheme.colors.normalText)
+          .backgroundColor(AppTheme.colors.lightOrangeBackground)
+          .borderRadius(15)
+          .layoutWeight(1)
+          .onClick(() => this.resizeFreeCard(index, 5, 0));
+        Button('变窄')
+          .height(30)
+          .fontSize(12)
+          .fontColor(AppTheme.colors.normalText)
+          .backgroundColor(AppTheme.colors.lightOrangeBackground)
+          .borderRadius(15)
+          .layoutWeight(1)
+          .margin({ left: 8 })
+          .onClick(() => this.resizeFreeCard(index, -5, 0));
+        Button('变高')
+          .height(30)
+          .fontSize(12)
+          .fontColor(AppTheme.colors.normalText)
+          .backgroundColor(AppTheme.colors.lightOrangeBackground)
+          .borderRadius(15)
+          .layoutWeight(1)
+          .margin({ left: 8 })
+          .onClick(() => this.resizeFreeCard(index, 0, 20));
+        Button('变矮')
+          .height(30)
+          .fontSize(12)
+          .fontColor(AppTheme.colors.normalText)
+          .backgroundColor(AppTheme.colors.lightOrangeBackground)
+          .borderRadius(15)
+          .layoutWeight(1)
+          .margin({ left: 8 })
+          .onClick(() => this.resizeFreeCard(index, 0, -20));
+      }
+      .width('100%')
+      .margin({ top: 8 });
+    }
+    .width('100%')
+    .padding({ left: 8, right: 8, top: 12, bottom: 12 });
   }
 
   // layoutCardRow 渲染单个卡片布局设置项。
@@ -410,55 +735,143 @@ struct PageLayoutSettingsPage {
         .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 3 })
         .margin({ bottom: 16 });
 
-        Column() {
-          Text(this.getCurrentPageTitle() + '布局')
-            .fontSize(16)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(AppTheme.colors.titleText)
-            .width('100%')
-            .margin({ bottom: 8 });
-
-          Row() {
-            Text(this.dragSourceIndex >= 0 ? '排序中：拖到目标卡片松手，或点击目标手柄移动' : '长按左侧手柄拖动排序')
-              .fontSize(12)
-              .fontColor(AppTheme.colors.secondaryText)
-              .layoutWeight(1);
-            if (this.dragSourceIndex >= 0) {
-              Text('取消')
-                .fontSize(12)
-                .fontColor(AppTheme.colors.primaryOrange)
-                .padding({ left: 10, right: 10, top: 4, bottom: 4 })
-                .onClick(() => this.clearDragSort());
-            }
-          }
-          .width('100%')
-          .alignItems(VerticalAlign.Center)
-          .margin({ bottom: 8 });
-
-          ForEach(this.layoutItems, (item: PageCardLayoutItem, index: number) => {
-            this.layoutCardRow(item, index);
-            if (index < this.layoutItems.length - 1) {
-              Divider().height(1).color(AppTheme.colors.divider);
-            }
-          }, (item: PageCardLayoutItem) => item.cardKey)
+        Row() {
+          this.layoutModeButton('flow', '列表模式');
+          this.layoutModeButton('free', '自由模式');
         }
         .width('100%')
-        .padding({ left: 16, right: 16, top: 16, bottom: 8 })
+        .padding(4)
         .backgroundColor(AppTheme.colors.cardBackground)
-        .borderRadius(AppTheme.radius.card)
+        .borderRadius(21)
         .border({ width: 1, color: AppTheme.colors.cardBorder })
-        .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
-        .margin({ bottom: 18 });
+        .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 3 })
+        .margin({ bottom: 16 });
 
-        Button('恢复默认布局')
+        if (this.layoutMode === 'flow') {
+          Column() {
+            Text(this.getCurrentPageTitle() + '布局')
+              .fontSize(16)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(AppTheme.colors.titleText)
+              .width('100%')
+              .margin({ bottom: 8 });
+
+            Row() {
+              Text(this.dragSourceIndex >= 0 ? '排序中：拖到目标卡片松手，或点击目标手柄移动' : '长按左侧手柄拖动排序')
+                .fontSize(12)
+                .fontColor(AppTheme.colors.secondaryText)
+                .layoutWeight(1);
+              if (this.dragSourceIndex >= 0) {
+                Text('取消')
+                  .fontSize(12)
+                  .fontColor(AppTheme.colors.primaryOrange)
+                  .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+                  .onClick(() => this.clearDragSort());
+              }
+            }
+            .width('100%')
+            .alignItems(VerticalAlign.Center)
+            .margin({ bottom: 8 });
+
+            ForEach(this.layoutItems, (item: PageCardLayoutItem, index: number) => {
+              this.layoutCardRow(item, index);
+              if (index < this.layoutItems.length - 1) {
+                Divider().height(1).color(AppTheme.colors.divider);
+              }
+            }, (item: PageCardLayoutItem) => item.cardKey)
+          }
           .width('100%')
-          .height(46)
-          .fontSize(15)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(AppTheme.colors.whiteText)
-          .backgroundColor(AppTheme.colors.primaryOrange)
-          .borderRadius(AppTheme.radius.button)
-          .onClick(() => this.resetLayout());
+          .padding({ left: 16, right: 16, top: 16, bottom: 8 })
+          .backgroundColor(AppTheme.colors.cardBackground)
+          .borderRadius(AppTheme.radius.card)
+          .border({ width: 1, color: AppTheme.colors.cardBorder })
+          .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+          .margin({ bottom: 18 });
+
+          Button('恢复默认布局')
+            .width('100%')
+            .height(46)
+            .fontSize(15)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(AppTheme.colors.whiteText)
+            .backgroundColor(AppTheme.colors.primaryOrange)
+            .borderRadius(AppTheme.radius.button)
+            .onClick(() => this.resetLayout());
+        } else {
+          Column() {
+            Text(this.getCurrentPageTitle() + '自由布局')
+              .fontSize(16)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(AppTheme.colors.titleText)
+              .width('100%')
+              .margin({ bottom: 6 });
+            Text('画布按 x/y/w/h 渲染，使用下方按钮调整位置和大小')
+              .fontSize(12)
+              .fontColor(AppTheme.colors.secondaryText)
+              .width('100%')
+              .margin({ bottom: 12 });
+
+            Stack() {
+              ForEach(this.layoutItems, (item: PageCardLayoutItem, index: number) => {
+                if (item.visible) {
+                  this.freePreviewCard(item, index);
+                }
+              }, (item: PageCardLayoutItem) => item.cardKey)
+            }
+            .width('100%')
+            .height(this.getFreeCanvasHeight())
+            .alignContent(Alignment.TopStart)
+            .backgroundColor(AppTheme.colors.lightOrangeBackground)
+            .borderRadius(16)
+            .border({ width: 1, color: AppTheme.colors.cardBorder })
+            .clip(true)
+            .margin({ bottom: 16 });
+
+            Text('卡片控制')
+              .fontSize(15)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(AppTheme.colors.titleText)
+              .width('100%')
+              .margin({ bottom: 8 });
+
+            ForEach(this.layoutItems, (item: PageCardLayoutItem, index: number) => {
+              this.freeCardControlRow(item, index);
+              if (index < this.layoutItems.length - 1) {
+                Divider().height(1).color(AppTheme.colors.divider);
+              }
+            }, (item: PageCardLayoutItem) => item.cardKey)
+          }
+          .width('100%')
+          .padding({ left: 16, right: 16, top: 16, bottom: 8 })
+          .backgroundColor(AppTheme.colors.cardBackground)
+          .borderRadius(AppTheme.radius.card)
+          .border({ width: 1, color: AppTheme.colors.cardBorder })
+          .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+          .margin({ bottom: 18 });
+
+          Row() {
+            Button('恢复默认布局')
+              .height(46)
+              .fontSize(14)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(AppTheme.colors.normalText)
+              .backgroundColor(AppTheme.colors.lightOrangeBackground)
+              .borderRadius(AppTheme.radius.button)
+              .layoutWeight(1)
+              .onClick(() => this.resetLayout());
+            Button('恢复默认自由布局')
+              .height(46)
+              .fontSize(14)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(AppTheme.colors.whiteText)
+              .backgroundColor(AppTheme.colors.primaryOrange)
+              .borderRadius(AppTheme.radius.button)
+              .layoutWeight(1)
+              .margin({ left: 10 })
+              .onClick(() => this.resetFreeLayout());
+          }
+          .width('100%');
+        }
       }
       .width('100%')
       .padding({ left: 18, right: 18, top: 18, bottom: 24 })

@@ -19,6 +19,7 @@ export struct BillsPage {
   // themeRefreshVersion 用于主题切换后刷新账单页面样式，不影响账单筛选和编辑逻辑。
   @StorageLink('xiaoyu_theme_refresh_version') themeRefreshVersion: number = 0;
   @State billsCardLayoutItems: PageCardLayoutItem[] = [];
+  @State billsCardLayoutMode: string = 'flow';
   // cardLayoutRefreshVersion 用于布局设置页保存后刷新账单页卡片顺序和显隐。
   @StorageLink('xiaoyu_card_layout_refresh_version') @Watch('handleCardLayoutRefresh')
   cardLayoutRefreshVersion: number = 0;
@@ -68,9 +69,12 @@ export struct BillsPage {
     PageCardLayoutService.loadPageLayout(PageUi.getAbilityContext(this.getUIContext()), 'bills')
       .then((config: PageCardLayoutConfig) => {
         this.billsCardLayoutItems = config.cards;
+        this.billsCardLayoutMode = config.layoutMode === 'free' ? 'free' : 'flow';
       })
       .catch(() => {
-        this.billsCardLayoutItems = PageCardLayoutService.getDefaultLayout('bills').cards;
+        let defaultConfig = PageCardLayoutService.getDefaultLayout('bills');
+        this.billsCardLayoutItems = defaultConfig.cards;
+        this.billsCardLayoutMode = 'flow';
       });
   }
 
@@ -1575,6 +1579,33 @@ export struct BillsPage {
     }
   }
 
+  // getBillsFreeCanvasHeight 根据账单页自由布局卡片底部位置计算画布高度。
+  getBillsFreeCanvasHeight(): number {
+    let maxBottom = 720;
+    this.billsCardLayoutItems.forEach((item: PageCardLayoutItem) => {
+      if (!item.visible) {
+        return;
+      }
+      let bottom = item.y + item.h + 24;
+      if (bottom > maxBottom) {
+        maxBottom = bottom;
+      }
+    });
+    return maxBottom;
+  }
+
+  // billsFreeLayoutCard 按自由布局坐标渲染账单页卡片外层。
+  @Builder
+  billsFreeLayoutCard(item: PageCardLayoutItem) {
+    Column() {
+      this.billsLayoutCard(item);
+    }
+    .width(item.w.toString() + '%')
+    .height(item.h)
+    .clip(true)
+    .position({ x: item.x.toString() + '%', y: item.y });
+  }
+
   // billsFilterCard 渲染账单页筛选和月份区域。
   @Builder
   billsFilterCard(size: string) {
@@ -1684,11 +1715,24 @@ export struct BillsPage {
       Column() {
         Scroll() {
           Column() {
-            ForEach(this.billsCardLayoutItems, (item: PageCardLayoutItem) => {
-              if (item.visible) {
-                this.billsLayoutCard(item);
+            if (this.billsCardLayoutMode === 'free') {
+              Stack() {
+                ForEach(this.billsCardLayoutItems, (item: PageCardLayoutItem) => {
+                  if (item.visible) {
+                    this.billsFreeLayoutCard(item);
+                  }
+                }, (item: PageCardLayoutItem) => item.cardKey)
               }
-            }, (item: PageCardLayoutItem) => item.cardKey)
+              .width('100%')
+              .height(this.getBillsFreeCanvasHeight())
+              .alignContent(Alignment.TopStart);
+            } else {
+              ForEach(this.billsCardLayoutItems, (item: PageCardLayoutItem) => {
+                if (item.visible) {
+                  this.billsLayoutCard(item);
+                }
+              }, (item: PageCardLayoutItem) => item.cardKey)
+            }
           }
           .width('100%')
           .constraintSize({ minHeight: '100%' })

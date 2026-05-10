@@ -15,6 +15,7 @@ export struct ProfilePage {
   // themeRefreshVersion 用于主题切换后刷新我的页面样式，不影响账号和设置逻辑。
   @StorageLink('xiaoyu_theme_refresh_version') themeRefreshVersion: number = 0;
   @State profileCardLayoutItems: PageCardLayoutItem[] = [];
+  @State profileCardLayoutMode: string = 'flow';
   // cardLayoutRefreshVersion 用于布局设置页保存后刷新我的页卡片顺序和显隐。
   @StorageLink('xiaoyu_card_layout_refresh_version') @Watch('handleCardLayoutRefresh')
   cardLayoutRefreshVersion: number = 0;
@@ -41,9 +42,12 @@ export struct ProfilePage {
     PageCardLayoutService.loadPageLayout(PageUi.getAbilityContext(this.getUIContext()), 'profile')
       .then((config: PageCardLayoutConfig) => {
         this.profileCardLayoutItems = config.cards;
+        this.profileCardLayoutMode = config.layoutMode === 'free' ? 'free' : 'flow';
       })
       .catch(() => {
-        this.profileCardLayoutItems = PageCardLayoutService.getDefaultLayout('profile').cards;
+        let defaultConfig = PageCardLayoutService.getDefaultLayout('profile');
+        this.profileCardLayoutItems = defaultConfig.cards;
+        this.profileCardLayoutMode = 'flow';
       });
   }
 
@@ -227,6 +231,33 @@ export struct ProfilePage {
     }
   }
 
+  // getProfileFreeCanvasHeight 根据我的页自由布局卡片底部位置计算画布高度。
+  getProfileFreeCanvasHeight(): number {
+    let maxBottom = 720;
+    this.profileCardLayoutItems.forEach((item: PageCardLayoutItem) => {
+      if (!item.visible) {
+        return;
+      }
+      let bottom = item.y + item.h + 24;
+      if (bottom > maxBottom) {
+        maxBottom = bottom;
+      }
+    });
+    return maxBottom;
+  }
+
+  // profileFreeLayoutCard 按自由布局坐标渲染我的页卡片外层。
+  @Builder
+  profileFreeLayoutCard(item: PageCardLayoutItem) {
+    Column() {
+      this.profileLayoutCard(item);
+    }
+    .width(item.w.toString() + '%')
+    .height(item.h)
+    .clip(true)
+    .position({ x: item.x.toString() + '%', y: item.y });
+  }
+
   // profileUserCard 渲染我的页用户信息区域。
   @Builder
   profileUserCard(size: string) {
@@ -330,11 +361,24 @@ export struct ProfilePage {
           .width('100%')
           .margin({ bottom: 18 });
 
-        ForEach(this.profileCardLayoutItems, (item: PageCardLayoutItem) => {
-          if (item.visible) {
-            this.profileLayoutCard(item);
+        if (this.profileCardLayoutMode === 'free') {
+          Stack() {
+            ForEach(this.profileCardLayoutItems, (item: PageCardLayoutItem) => {
+              if (item.visible) {
+                this.profileFreeLayoutCard(item);
+              }
+            }, (item: PageCardLayoutItem) => item.cardKey)
           }
-        }, (item: PageCardLayoutItem) => item.cardKey)
+          .width('100%')
+          .height(this.getProfileFreeCanvasHeight())
+          .alignContent(Alignment.TopStart);
+        } else {
+          ForEach(this.profileCardLayoutItems, (item: PageCardLayoutItem) => {
+            if (item.visible) {
+              this.profileLayoutCard(item);
+            }
+          }, (item: PageCardLayoutItem) => item.cardKey)
+        }
 
         this.profileLayoutEntryCard();
 

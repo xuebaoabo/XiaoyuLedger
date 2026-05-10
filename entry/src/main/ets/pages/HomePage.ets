@@ -18,6 +18,7 @@ export struct HomePage {
   @Prop pageBackgroundImage: string = AppTheme.cutePinkTheme.pageBackgroundImage;
   @Prop cardBackgroundImage: string = AppTheme.cutePinkTheme.cardBackgroundImage;
   @State homeCardLayoutItems: PageCardLayoutItem[] = [];
+  @State homeCardLayoutMode: string = 'flow';
   // themeRefreshVersion 用于主题切换后刷新首页样式，不影响首页真实账单数据。
   @StorageLink('xiaoyu_theme_refresh_version') themeRefreshVersion: number = 0;
   // cardLayoutRefreshVersion 用于布局设置页保存后刷新首页卡片顺序和显隐。
@@ -42,9 +43,12 @@ export struct HomePage {
     PageCardLayoutService.loadPageLayout(PageUi.getAbilityContext(this.getUIContext()), 'home')
       .then((config: PageCardLayoutConfig) => {
         this.homeCardLayoutItems = config.cards;
+        this.homeCardLayoutMode = config.layoutMode === 'free' ? 'free' : 'flow';
       })
       .catch(() => {
-        this.homeCardLayoutItems = PageCardLayoutService.getDefaultLayout('home').cards;
+        let defaultConfig = PageCardLayoutService.getDefaultLayout('home');
+        this.homeCardLayoutItems = defaultConfig.cards;
+        this.homeCardLayoutMode = 'flow';
       });
   }
 
@@ -162,6 +166,21 @@ export struct HomePage {
     return AppTheme.currentTheme.cardBackgroundColor;
   }
 
+  // getHomeFreeCanvasHeight 根据首页自由布局卡片底部位置计算画布高度。
+  getHomeFreeCanvasHeight(): number {
+    let maxBottom = 720;
+    this.homeCardLayoutItems.forEach((item: PageCardLayoutItem) => {
+      if (!item.visible) {
+        return;
+      }
+      let bottom = item.y + item.h + 24;
+      if (bottom > maxBottom) {
+        maxBottom = bottom;
+      }
+    });
+    return maxBottom;
+  }
+
   // getGreeting 根据当前时间返回对应的问候语。
   getGreeting(): string {
     let hour = new Date().getHours();
@@ -251,6 +270,18 @@ export struct HomePage {
     } else if (item.cardKey === 'home_today_records') {
       this.todayRecordsCard(item.size);
     }
+  }
+
+  // homeFreeLayoutCard 按自由布局坐标渲染首页卡片外层。
+  @Builder
+  homeFreeLayoutCard(item: PageCardLayoutItem) {
+    Column() {
+      this.homeLayoutCard(item);
+    }
+    .width(item.w.toString() + '%')
+    .height(item.h)
+    .clip(true)
+    .position({ x: item.x.toString() + '%', y: item.y });
   }
 
   // homeSummaryCard 渲染首页本月收支核心卡片。
@@ -611,11 +642,24 @@ export struct HomePage {
           .justifyContent(FlexAlign.Start)
           .margin({ bottom: 0 });
 
-          ForEach(this.homeCardLayoutItems, (item: PageCardLayoutItem) => {
-            if (item.visible) {
-              this.homeLayoutCard(item);
+          if (this.homeCardLayoutMode === 'free') {
+            Stack() {
+              ForEach(this.homeCardLayoutItems, (item: PageCardLayoutItem) => {
+                if (item.visible) {
+                  this.homeFreeLayoutCard(item);
+                }
+              }, (item: PageCardLayoutItem) => item.cardKey)
             }
-          }, (item: PageCardLayoutItem) => item.cardKey)
+            .width('100%')
+            .height(this.getHomeFreeCanvasHeight())
+            .alignContent(Alignment.TopStart);
+          } else {
+            ForEach(this.homeCardLayoutItems, (item: PageCardLayoutItem) => {
+              if (item.visible) {
+                this.homeLayoutCard(item);
+              }
+            }, (item: PageCardLayoutItem) => item.cardKey)
+          }
         }
         .width('100%')
         .constraintSize({ minHeight: '100%' })

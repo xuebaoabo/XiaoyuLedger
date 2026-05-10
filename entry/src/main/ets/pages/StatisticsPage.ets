@@ -40,6 +40,7 @@ export struct StatisticsPage {
   // themeRefreshVersion 用于主题切换后刷新统计页面样式，不影响统计计算逻辑。
   @StorageLink('xiaoyu_theme_refresh_version') themeRefreshVersion: number = 0;
   @State statisticsCardLayoutItems: PageCardLayoutItem[] = [];
+  @State statisticsCardLayoutMode: string = 'flow';
   // cardLayoutRefreshVersion 用于布局设置页保存后刷新统计页卡片顺序和显隐。
   @StorageLink('xiaoyu_card_layout_refresh_version') @Watch('handleCardLayoutRefresh')
   cardLayoutRefreshVersion: number = 0;
@@ -67,9 +68,12 @@ export struct StatisticsPage {
     PageCardLayoutService.loadPageLayout(PageUi.getAbilityContext(this.getUIContext()), 'statistics')
       .then((config: PageCardLayoutConfig) => {
         this.statisticsCardLayoutItems = config.cards;
+        this.statisticsCardLayoutMode = config.layoutMode === 'free' ? 'free' : 'flow';
       })
       .catch(() => {
-        this.statisticsCardLayoutItems = PageCardLayoutService.getDefaultLayout('statistics').cards;
+        let defaultConfig = PageCardLayoutService.getDefaultLayout('statistics');
+        this.statisticsCardLayoutItems = defaultConfig.cards;
+        this.statisticsCardLayoutMode = 'flow';
       });
   }
 
@@ -500,6 +504,33 @@ export struct StatisticsPage {
     }
   }
 
+  // getStatisticsFreeCanvasHeight 根据统计页自由布局卡片底部位置计算画布高度。
+  getStatisticsFreeCanvasHeight(): number {
+    let maxBottom = 720;
+    this.statisticsCardLayoutItems.forEach((item: PageCardLayoutItem) => {
+      if (!item.visible) {
+        return;
+      }
+      let bottom = item.y + item.h + 24;
+      if (bottom > maxBottom) {
+        maxBottom = bottom;
+      }
+    });
+    return maxBottom;
+  }
+
+  // statisticsFreeLayoutCard 按自由布局坐标渲染统计页卡片外层。
+  @Builder
+  statisticsFreeLayoutCard(item: PageCardLayoutItem) {
+    Column() {
+      this.statisticsLayoutCard(item);
+    }
+    .width(item.w.toString() + '%')
+    .height(item.h)
+    .clip(true)
+    .position({ x: item.x.toString() + '%', y: item.y });
+  }
+
   // statisticsOverviewCard 渲染统计页周期、类型和汇总区域。
   @Builder
   statisticsOverviewCard(size: string) {
@@ -691,11 +722,24 @@ export struct StatisticsPage {
   build() {
     Scroll() {
       Column() {
-        ForEach(this.statisticsCardLayoutItems, (item: PageCardLayoutItem) => {
-          if (item.visible) {
-            this.statisticsLayoutCard(item);
+        if (this.statisticsCardLayoutMode === 'free') {
+          Stack() {
+            ForEach(this.statisticsCardLayoutItems, (item: PageCardLayoutItem) => {
+              if (item.visible) {
+                this.statisticsFreeLayoutCard(item);
+              }
+            }, (item: PageCardLayoutItem) => item.cardKey)
           }
-        }, (item: PageCardLayoutItem) => item.cardKey)
+          .width('100%')
+          .height(this.getStatisticsFreeCanvasHeight())
+          .alignContent(Alignment.TopStart);
+        } else {
+          ForEach(this.statisticsCardLayoutItems, (item: PageCardLayoutItem) => {
+            if (item.visible) {
+              this.statisticsLayoutCard(item);
+            }
+          }, (item: PageCardLayoutItem) => item.cardKey)
+        }
       }
       .width('100%')
       .padding({ left: 18, right: 18, top: 18, bottom: 118 })
