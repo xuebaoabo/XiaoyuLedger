@@ -1567,17 +1567,17 @@ export struct BillsPage {
   @Builder
   billsLayoutCard(item: PageCardLayoutItem) {
     if (item.cardKey === 'bills_filter') {
-      this.billsFilterCard();
+      this.billsFilterCard(item.size);
     } else if (item.cardKey === 'bills_summary') {
-      this.billsSummaryCard();
+      this.billsSummaryCard(item.size);
     } else if (item.cardKey === 'bills_list') {
-      this.billsListCard();
+      this.billsListCard(item.size);
     }
   }
 
   // billsFilterCard 渲染账单页筛选和月份区域。
   @Builder
-  billsFilterCard() {
+  billsFilterCard(size: string) {
     Column() {
       Row() {
         Text('账单')
@@ -1598,7 +1598,7 @@ export struct BillsPage {
       .width('100%')
       .justifyContent(FlexAlign.SpaceBetween)
       .alignItems(VerticalAlign.Center)
-      .margin({ bottom: 16 });
+      .margin({ bottom: size === 'compact' ? 10 : 16 });
 
       this.searchBar();
 
@@ -1625,7 +1625,7 @@ export struct BillsPage {
       .justifyContent(FlexAlign.SpaceBetween)
       .alignItems(VerticalAlign.Center)
       .padding({ left: 10, right: 10 })
-      .margin({ bottom: 14 });
+      .margin({ bottom: size === 'compact' ? 8 : 14 });
 
       if (this.showViewMonthPanel) {
         this.viewMonthPanel();
@@ -1637,14 +1637,14 @@ export struct BillsPage {
 
   // billsSummaryCard 渲染账单页月度汇总区域。
   @Builder
-  billsSummaryCard() {
+  billsSummaryCard(size: string) {
     Row() {
       this.summaryItem('支出', MockData.getMonthExpense(this.getVisibleRecords()), AppTheme.colors.expenseOrange);
       this.summaryItem('收入', MockData.getMonthIncome(this.getVisibleRecords()), AppTheme.colors.incomeGreen);
       this.summaryItem('结余', MockData.getMonthIncome(this.getVisibleRecords()) - MockData.getMonthExpense(this.getVisibleRecords()), AppTheme.colors.titleText);
     }
     .width('100%')
-    .padding(18)
+    .padding(size === 'compact' ? 12 : size === 'large' ? 20 : 18)
     .borderRadius(AppTheme.radius.card)
     .linearGradient({
       angle: 135,
@@ -1652,12 +1652,12 @@ export struct BillsPage {
     })
     .border({ width: 1, color: AppTheme.colors.cardBorder })
     .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
-    .margin({ bottom: 20 });
+    .margin({ bottom: size === 'compact' ? 12 : 20 });
   }
 
   // billsListCard 渲染账单页列表区域。
   @Builder
-  billsListCard() {
+  billsListCard(size: string) {
     Column() {
       this.resultMetaBar();
 
@@ -1671,6 +1671,7 @@ export struct BillsPage {
     }
     .width('100%')
     .alignItems(HorizontalAlign.Center)
+    .padding({ bottom: size === 'compact' ? 0 : 4 })
   }
 
   // build 组合账单页面。

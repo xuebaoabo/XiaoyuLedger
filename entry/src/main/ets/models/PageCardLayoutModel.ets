@@ -10,7 +10,7 @@ export interface PageCardLayoutItem {
   visible: boolean;
   // order 控制卡片展示顺序。
   order: number;
-  // size 预留卡片尺寸配置。
+  // size 配置卡片尺寸，支持 large / normal / compact。
   size: string;
 }
 

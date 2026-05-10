@@ -71,6 +71,16 @@ struct PageLayoutSettingsPage {
     this.saveLayout(items);
   }
 
+  // updateCardSize 更新指定卡片尺寸并立即保存。
+  updateCardSize(index: number, size: string): void {
+    let items = this.copyLayoutItems();
+    if (index < 0 || index >= items.length) {
+      return;
+    }
+    items[index].size = size;
+    this.saveLayout(items);
+  }
+
   // moveCard 上移或下移指定卡片并立即保存。
   moveCard(index: number, step: number): void {
     let targetIndex = index + step;
@@ -152,6 +162,17 @@ struct PageLayoutSettingsPage {
     return result;
   }
 
+  // getSizeTitle 返回卡片尺寸中文名称。
+  getSizeTitle(size: string): string {
+    if (size === 'large') {
+      return '大';
+    }
+    if (size === 'compact') {
+      return '紧凑';
+    }
+    return '普通';
+  }
+
   // pageOptionButton 渲染页面切换按钮。
   @Builder
   pageOptionButton(option: LayoutPageOption) {
@@ -167,52 +188,85 @@ struct PageLayoutSettingsPage {
       .onClick(() => this.switchPage(option.pageKey));
   }
 
+  // sizeOptionButton 渲染卡片尺寸选择按钮。
+  @Builder
+  sizeOptionButton(item: PageCardLayoutItem, index: number, size: string, title: string) {
+    Text(title)
+      .fontSize(12)
+      .fontWeight(item.size === size ? FontWeight.Bold : FontWeight.Regular)
+      .fontColor(item.size === size ? AppTheme.colors.whiteText : AppTheme.colors.normalText)
+      .textAlign(TextAlign.Center)
+      .height(28)
+      .padding({ left: 10, right: 10 })
+      .borderRadius(14)
+      .backgroundColor(item.size === size ? AppTheme.colors.primaryOrange : AppTheme.colors.lightOrangeBackground)
+      .onClick(() => this.updateCardSize(index, size));
+  }
+
   // layoutCardRow 渲染单个卡片布局设置项。
   @Builder
   layoutCardRow(item: PageCardLayoutItem, index: number) {
-    Row() {
-      Column() {
-        Text(item.title)
-          .fontSize(15)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(AppTheme.colors.titleText);
-        Text(item.visible ? '显示' : '隐藏')
+    Column() {
+      Row() {
+        Column() {
+          Text(item.title)
+            .fontSize(15)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(AppTheme.colors.titleText);
+          Text((item.visible ? '显示' : '隐藏') + ' · ' + this.getSizeTitle(item.size))
+            .fontSize(12)
+            .fontColor(AppTheme.colors.secondaryText)
+            .margin({ top: 4 });
+        }
+        .layoutWeight(1)
+        .alignItems(HorizontalAlign.Start);
+
+        Toggle({ type: ToggleType.Switch, isOn: item.visible })
+          .selectedColor(AppTheme.colors.primaryOrange)
+          .onChange((isOn: boolean) => this.toggleCardVisible(index, isOn));
+
+        Button('上移')
+          .height(32)
+          .fontSize(12)
+          .fontColor(index > 0 ? AppTheme.colors.titleText : AppTheme.colors.secondaryText)
+          .backgroundColor(AppTheme.colors.lightOrangeBackground)
+          .borderRadius(16)
+          .padding({ left: 10, right: 10 })
+          .enabled(index > 0)
+          .margin({ left: 10 })
+          .onClick(() => this.moveCard(index, -1));
+
+        Button('下移')
+          .height(32)
+          .fontSize(12)
+          .fontColor(index < this.layoutItems.length - 1 ? AppTheme.colors.titleText : AppTheme.colors.secondaryText)
+          .backgroundColor(AppTheme.colors.lightOrangeBackground)
+          .borderRadius(16)
+          .padding({ left: 10, right: 10 })
+          .enabled(index < this.layoutItems.length - 1)
+          .margin({ left: 8 })
+          .onClick(() => this.moveCard(index, 1));
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center);
+
+      Row() {
+        Text('大小')
           .fontSize(12)
           .fontColor(AppTheme.colors.secondaryText)
-          .margin({ top: 4 });
+          .margin({ right: 10 });
+        this.sizeOptionButton(item, index, 'large', '大');
+        Blank().width(8);
+        this.sizeOptionButton(item, index, 'normal', '普通');
+        Blank().width(8);
+        this.sizeOptionButton(item, index, 'compact', '紧凑');
       }
-      .layoutWeight(1)
-      .alignItems(HorizontalAlign.Start);
-
-      Toggle({ type: ToggleType.Switch, isOn: item.visible })
-        .selectedColor(AppTheme.colors.primaryOrange)
-        .onChange((isOn: boolean) => this.toggleCardVisible(index, isOn));
-
-      Button('上移')
-        .height(32)
-        .fontSize(12)
-        .fontColor(index > 0 ? AppTheme.colors.titleText : AppTheme.colors.secondaryText)
-        .backgroundColor(AppTheme.colors.lightOrangeBackground)
-        .borderRadius(16)
-        .padding({ left: 10, right: 10 })
-        .enabled(index > 0)
-        .margin({ left: 10 })
-        .onClick(() => this.moveCard(index, -1));
-
-      Button('下移')
-        .height(32)
-        .fontSize(12)
-        .fontColor(index < this.layoutItems.length - 1 ? AppTheme.colors.titleText : AppTheme.colors.secondaryText)
-        .backgroundColor(AppTheme.colors.lightOrangeBackground)
-        .borderRadius(16)
-        .padding({ left: 10, right: 10 })
-        .enabled(index < this.layoutItems.length - 1)
-        .margin({ left: 8 })
-        .onClick(() => this.moveCard(index, 1));
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+      .margin({ top: 10 });
     }
     .width('100%')
-    .height(64)
-    .alignItems(VerticalAlign.Center);
+    .padding({ top: 10, bottom: 10 });
   }
 
   // build 组合页面布局设置内容。

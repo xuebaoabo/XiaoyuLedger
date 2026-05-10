@@ -221,15 +221,15 @@ export struct ProfilePage {
   @Builder
   profileLayoutCard(item: PageCardLayoutItem) {
     if (item.cardKey === 'profile_user') {
-      this.profileUserCard();
+      this.profileUserCard(item.size);
     } else {
-      this.profileFeatureCard(this.getProfileGroupFeatures(item.cardKey));
+      this.profileFeatureCard(this.getProfileGroupFeatures(item.cardKey), item.size);
     }
   }
 
   // profileUserCard 渲染我的页用户信息区域。
   @Builder
-  profileUserCard() {
+  profileUserCard(size: string) {
     Row() {
       if (this.profileName === '未登录') {
         Image($r('app.media.cute_home'))
@@ -274,17 +274,17 @@ export struct ProfilePage {
         .onClick(() => PageUi.pushUrl(this.getUIContext(), 'pages/CloudAccountPage'));
     }
     .width('100%')
-    .padding(18)
+    .padding(size === 'compact' ? 12 : size === 'large' ? 20 : 18)
     .backgroundColor(AppTheme.colors.cardBackground)
     .borderRadius(AppTheme.radius.heroCard)
     .border({ width: 1, color: AppTheme.colors.cardBorder })
     .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
-    .margin({ bottom: 18 });
+    .margin({ bottom: size === 'compact' ? 10 : 18 });
   }
 
   // profileFeatureCard 渲染我的页一组功能入口。
   @Builder
-  profileFeatureCard(features: ProfileFeature[]) {
+  profileFeatureCard(features: ProfileFeature[], size: string) {
     if (features.length > 0) {
       Column() {
         ForEach(features, (feature: ProfileFeature, index: number) => {
@@ -295,12 +295,12 @@ export struct ProfilePage {
         }, (feature: ProfileFeature) => feature.title)
       }
       .width('100%')
-      .padding({ left: 16, right: 16 })
+      .padding({ left: size === 'compact' ? 12 : 16, right: size === 'compact' ? 12 : 16 })
       .backgroundColor(AppTheme.colors.cardBackground)
       .borderRadius(AppTheme.radius.card)
       .border({ width: 1, color: AppTheme.colors.cardBorder })
       .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
-      .margin({ bottom: 18 });
+      .margin({ bottom: size === 'compact' ? 10 : 18 });
     }
   }
 

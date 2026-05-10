@@ -93,7 +93,7 @@ export class PageCardLayoutService {
             title: '账单汇总',
             visible: true,
             order: 2,
-            size: 'normal'
+            size: 'large'
           },
           {
             pageKey: pageKey,
@@ -101,7 +101,7 @@ export class PageCardLayoutService {
             title: '账单列表',
             visible: true,
             order: 3,
-            size: 'large'
+            size: 'normal'
           }
         ],
         updatedAt: ''
@@ -117,7 +117,7 @@ export class PageCardLayoutService {
             title: '统计概览',
             visible: true,
             order: 1,
-            size: 'normal'
+            size: 'large'
           },
           {
             pageKey: pageKey,
@@ -222,7 +222,7 @@ export class PageCardLayoutService {
           title: defaultItem.title,
           visible: savedItem.visible === true,
           order: typeof savedItem.order === 'number' ? savedItem.order : defaultItem.order,
-          size: typeof savedItem.size === 'string' && savedItem.size.length > 0 ? savedItem.size : defaultItem.size
+          size: PageCardLayoutService.normalizeSize(savedItem.size, defaultItem.size)
         });
       }
     });
@@ -256,7 +256,7 @@ export class PageCardLayoutService {
       title: item.title,
       visible: item.visible,
       order: item.order,
-      size: item.size
+      size: PageCardLayoutService.normalizeSize(item.size, 'normal')
     };
   }
 
@@ -270,9 +270,25 @@ export class PageCardLayoutService {
         title: item.title,
         visible: item.visible,
         order: index + 1,
-        size: item.size
+        size: PageCardLayoutService.normalizeSize(item.size, 'normal')
       });
     });
     return result;
+  }
+
+  // normalizeSize 校验卡片尺寸，缺失时使用默认值，非法值回退普通尺寸。
+  private static normalizeSize(size: string, defaultSize: string): string {
+    if (typeof size !== 'string' || size.length === 0) {
+      return PageCardLayoutService.isValidSize(defaultSize) ? defaultSize : 'normal';
+    }
+    if (PageCardLayoutService.isValidSize(size)) {
+      return size;
+    }
+    return 'normal';
+  }
+
+  // isValidSize 判断是否为受支持的卡片尺寸。
+  private static isValidSize(size: string): boolean {
+    return size === 'large' || size === 'normal' || size === 'compact';
   }
 }

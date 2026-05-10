@@ -490,19 +490,19 @@ export struct StatisticsPage {
   @Builder
   statisticsLayoutCard(item: PageCardLayoutItem) {
     if (item.cardKey === 'statistics_overview') {
-      this.statisticsOverviewCard();
+      this.statisticsOverviewCard(item.size);
     } else if (item.cardKey === 'statistics_trend') {
-      this.statisticsTrendCard();
+      this.statisticsTrendCard(item.size);
     } else if (item.cardKey === 'statistics_category') {
-      this.statisticsCategoryCard();
+      this.statisticsCategoryCard(item.size);
     } else if (item.cardKey === 'statistics_account') {
-      this.statisticsAccountCard();
+      this.statisticsAccountCard(item.size);
     }
   }
 
   // statisticsOverviewCard 渲染统计页周期、类型和汇总区域。
   @Builder
-  statisticsOverviewCard() {
+  statisticsOverviewCard(size: string) {
     Column() {
       Row() {
         Text('统计')
@@ -523,7 +523,7 @@ export struct StatisticsPage {
       .width('100%')
       .justifyContent(FlexAlign.SpaceBetween)
       .alignItems(VerticalAlign.Center)
-      .margin({ bottom: 14 });
+      .margin({ bottom: size === 'compact' ? 10 : 14 });
 
       Row() {
         ForEach(this.periodModes, (option: PeriodModeOption) => {
@@ -536,7 +536,7 @@ export struct StatisticsPage {
       .borderRadius(21)
       .border({ width: 1, color: AppTheme.colors.cardBorder })
       .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 3 })
-      .margin({ bottom: 14 });
+      .margin({ bottom: size === 'compact' ? 10 : 14 });
 
       Row() {
         Text('‹')
@@ -556,7 +556,7 @@ export struct StatisticsPage {
       .justifyContent(FlexAlign.SpaceBetween)
       .alignItems(VerticalAlign.Center)
       .padding({ left: 10, right: 10 })
-      .margin({ bottom: 14 });
+      .margin({ bottom: size === 'compact' ? 8 : 14 });
 
       Row() {
         this.summaryItem('支出', this.getTypeAmount(RecordType.Expense), AppTheme.colors.expenseOrange);
@@ -564,7 +564,7 @@ export struct StatisticsPage {
         this.summaryItem('结余', this.getBalanceAmount(), AppTheme.colors.titleText);
       }
       .width('100%')
-      .padding(18)
+      .padding(size === 'compact' ? 12 : size === 'large' ? 20 : 18)
       .borderRadius(AppTheme.radius.card)
       .linearGradient({
         angle: 135,
@@ -572,7 +572,7 @@ export struct StatisticsPage {
       })
       .border({ width: 1, color: AppTheme.colors.cardBorder })
       .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
-      .margin({ bottom: 16 });
+      .margin({ bottom: size === 'compact' ? 10 : 16 });
 
       Row() {
         this.typeButton(RecordType.Expense);
@@ -584,7 +584,7 @@ export struct StatisticsPage {
       .borderRadius(21)
       .border({ width: 1, color: AppTheme.colors.cardBorder })
       .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 3 })
-      .margin({ bottom: 16 });
+      .margin({ bottom: size === 'compact' ? 10 : 16 });
     }
     .width('100%')
     .alignItems(HorizontalAlign.Center)
@@ -592,7 +592,7 @@ export struct StatisticsPage {
 
   // statisticsCategoryCard 渲染统计页分类统计区域。
   @Builder
-  statisticsCategoryCard() {
+  statisticsCategoryCard(size: string) {
     Column() {
       Text(this.selectedType === RecordType.Expense ? '支出分类排行' : '收入分类排行')
         .fontSize(18)
@@ -612,17 +612,17 @@ export struct StatisticsPage {
       }
     }
     .width('100%')
-    .padding(16)
+    .padding(size === 'compact' ? 12 : size === 'large' ? 18 : 16)
     .backgroundColor(AppTheme.colors.cardBackground)
     .borderRadius(AppTheme.radius.card)
     .border({ width: 1, color: AppTheme.colors.cardBorder })
     .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
-    .margin({ bottom: 16 });
+    .margin({ bottom: size === 'compact' ? 10 : 16 });
   }
 
   // statisticsTrendCard 渲染统计页收支趋势区域。
   @Builder
-  statisticsTrendCard() {
+  statisticsTrendCard(size: string) {
     Column() {
       Row() {
         Text('收支趋势')
@@ -650,17 +650,17 @@ export struct StatisticsPage {
       }
     }
     .width('100%')
-    .padding(16)
+    .padding(size === 'compact' ? 12 : size === 'large' ? 18 : 16)
     .backgroundColor(AppTheme.colors.cardBackground)
     .borderRadius(AppTheme.radius.card)
     .border({ width: 1, color: AppTheme.colors.cardBorder })
     .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
-    .margin({ bottom: 16 });
+    .margin({ bottom: size === 'compact' ? 10 : 16 });
   }
 
   // statisticsAccountCard 渲染统计页账户统计区域。
   @Builder
-  statisticsAccountCard() {
+  statisticsAccountCard(size: string) {
     Column() {
       Text(this.selectedType === RecordType.Expense ? '支出账户占比' : '收入账户占比')
         .fontSize(18)
@@ -680,7 +680,7 @@ export struct StatisticsPage {
       }
     }
     .width('100%')
-    .padding(16)
+    .padding(size === 'compact' ? 12 : size === 'large' ? 18 : 16)
     .backgroundColor(AppTheme.colors.cardBackground)
     .borderRadius(AppTheme.radius.card)
     .border({ width: 1, color: AppTheme.colors.cardBorder })

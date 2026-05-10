@@ -85,6 +85,14 @@ export struct HomePage {
     return MockData.getTodayRecords(this.records).slice(0, 5);
   }
 
+  // getTodayPreviewRecordsBySize 按卡片尺寸返回今日支出预览记录。
+  getTodayPreviewRecordsBySize(size: string): LedgerRecord[] {
+    if (size === 'compact') {
+      return MockData.getTodayRecords(this.records).slice(0, 2);
+    }
+    return this.getTodayPreviewRecords();
+  }
+
   formatPrivateAmount(amount: number): string {
     return this.hideAmounts ? '****' : MockData.formatAmount(amount);
   }
@@ -237,17 +245,17 @@ export struct HomePage {
   @Builder
   homeLayoutCard(item: PageCardLayoutItem) {
     if (item.cardKey === 'home_summary') {
-      this.homeSummaryCard();
+      this.homeSummaryCard(item.size);
     } else if (item.cardKey === 'home_net_asset') {
-      this.netAssetCard();
+      this.netAssetCard(item.size);
     } else if (item.cardKey === 'home_today_records') {
-      this.todayRecordsCard();
+      this.todayRecordsCard(item.size);
     }
   }
 
   // homeSummaryCard 渲染首页本月收支核心卡片。
   @Builder
-  homeSummaryCard() {
+  homeSummaryCard(size: string) {
     Stack() {
       Image(AppTheme.getImageSource(this.cardBackgroundImage, AppTheme.cutePinkTheme.cardBackgroundImage))
         .width('100%')
@@ -261,63 +269,67 @@ export struct HomePage {
             .fontColor(AppTheme.colors.whiteText)
             .opacity(0.9);
           Text(this.formatPrivateAmount(this.getCurrentMonthExpense()))
-            .fontSize(34)
+            .fontSize(size === 'compact' ? 28 : 34)
             .fontWeight(FontWeight.Bold)
             .fontColor(AppTheme.colors.whiteText)
-            .margin({ top: 8, bottom: 18 });
-          Row() {
-            Column() {
-              Text('本月收入')
-                .fontSize(12)
-                .fontColor(AppTheme.colors.whiteText)
-                .opacity(0.8);
-              Text(this.formatPrivateAmount(this.getCurrentMonthIncome()))
-                .fontSize(15)
-                .fontWeight(FontWeight.Bold)
-                .fontColor(AppTheme.colors.whiteText)
-                .margin({ top: 4 });
-            }
-            .layoutWeight(1)
-            .alignItems(HorizontalAlign.Start);
+            .margin({ top: 8, bottom: size === 'compact' ? 0 : 18 });
+          if (size !== 'compact') {
+            Row() {
+              Column() {
+                Text('本月收入')
+                  .fontSize(12)
+                  .fontColor(AppTheme.colors.whiteText)
+                  .opacity(0.8);
+                Text(this.formatPrivateAmount(this.getCurrentMonthIncome()))
+                  .fontSize(15)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(AppTheme.colors.whiteText)
+                  .margin({ top: 4 });
+              }
+              .layoutWeight(1)
+              .alignItems(HorizontalAlign.Start);
 
-            Column() {
-              Text('本月结余')
-                .fontSize(12)
-                .fontColor(AppTheme.colors.whiteText)
-                .opacity(0.8);
-              Text(this.formatPrivateAmount(this.getCurrentMonthBalance()))
-                .fontSize(15)
-                .fontWeight(FontWeight.Bold)
-                .fontColor(AppTheme.colors.whiteText)
-                .margin({ top: 4 });
+              Column() {
+                Text('本月结余')
+                  .fontSize(12)
+                  .fontColor(AppTheme.colors.whiteText)
+                  .opacity(0.8);
+                Text(this.formatPrivateAmount(this.getCurrentMonthBalance()))
+                  .fontSize(15)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(AppTheme.colors.whiteText)
+                  .margin({ top: 4 });
+              }
+              .layoutWeight(1)
+              .alignItems(HorizontalAlign.Start);
             }
-            .layoutWeight(1)
-            .alignItems(HorizontalAlign.Start);
+            .width('100%');
           }
-          .width('100%');
         }
         .layoutWeight(1)
         .alignItems(HorizontalAlign.Start);
 
-        Column() {
-          Blank()
-            .height(108);
-          Text('记一笔')
-            .fontSize(13)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(AppTheme.colors.whiteText)
-            .opacity(0.9)
-            .margin({ top: 25 });
+        if (size !== 'compact') {
+          Column() {
+            Blank()
+              .height(108);
+            Text('记一笔')
+              .fontSize(13)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(AppTheme.colors.whiteText)
+              .opacity(0.9)
+              .margin({ top: 25 });
+          }
+          .width(90)
+          .alignItems(HorizontalAlign.Center)
+          .onClick(() => this.onSwitchTab(2));
         }
-        .width(90)
-        .alignItems(HorizontalAlign.Center)
-        .onClick(() => this.onSwitchTab(2));
       }
       .width('100%')
       .padding(20);
     }
     .width('100%')
-    .height(178)
+    .height(size === 'compact' ? 112 : 178)
     .borderRadius(AppTheme.radius.heroCard)
     .clip(true)
     .shadow({
@@ -326,12 +338,12 @@ export struct HomePage {
       offsetX: 0,
       offsetY: 6
     })
-    .margin({ top: 2, bottom: 14 });
+    .margin({ top: 2, bottom: size === 'compact' ? 10 : 14 });
   }
 
   // netAssetCard 渲染首页净资产概览卡片。
   @Builder
-  netAssetCard() {
+  netAssetCard(size: string) {
     Column() {
       Row() {
         Text('净资产概览')
@@ -384,10 +396,10 @@ export struct HomePage {
         .alignItems(HorizontalAlign.Start);
       }
       .width('100%')
-      .margin({ top: 20 });
+      .margin({ top: size === 'compact' ? 12 : 20 });
 
       // 迷你折线图（最近两个月）
-      if (this.getNetAssetOverview().recentTwoMonths.length >= 2) {
+      if (size !== 'compact' && this.getNetAssetOverview().recentTwoMonths.length >= 2) {
         Stack() {
           Row() {
             Blank()
@@ -448,7 +460,7 @@ export struct HomePage {
         }
         .width(260)
         .justifyContent(FlexAlign.SpaceBetween);
-      } else {
+      } else if (size !== 'compact') {
         Column() {
           Text('暂无趋势数据')
             .fontSize(13)
@@ -462,7 +474,8 @@ export struct HomePage {
       }
 
       // 底部变化文案
-      Row() {
+      if (size !== 'compact') {
+        Row() {
         Row() {
           Text(this.getNetAssetOverview().compareText)
             .fontSize(12)
@@ -493,9 +506,10 @@ export struct HomePage {
       .width('100%')
       .alignItems(VerticalAlign.Center)
       .margin({ top: 14 });
+      }
     }
     .width('100%')
-    .padding(16)
+    .padding(size === 'compact' ? 12 : 16)
     .backgroundColor(this.getHomeCardBackgroundColor())
     .borderRadius(AppTheme.radius.card)
     .border({ width: 1, color: AppTheme.colors.cardBorder })
@@ -506,12 +520,12 @@ export struct HomePage {
       offsetY: 4
     })
     .onClick(() => this.openNetAssetDetail())
-    .margin({ top: 0, bottom: 14 });
+    .margin({ top: 0, bottom: size === 'compact' ? 10 : 14 });
   }
 
   // todayRecordsCard 渲染首页今日支出卡片。
   @Builder
-  todayRecordsCard() {
+  todayRecordsCard(size: string) {
     Column() {
       Row() {
         Text('今日支出')
@@ -529,25 +543,35 @@ export struct HomePage {
       .margin({ bottom: 8 });
 
       if (MockData.getTodayRecords(this.records).length > 0) {
-        ForEach(this.getTodayPreviewRecords(), (record: LedgerRecord) => {
+        ForEach(this.getTodayPreviewRecordsBySize(size), (record: LedgerRecord) => {
           this.recordRow(record);
         }, (record: LedgerRecord) => record.id);
 
-        Row() {
-          Text('查看全部 >')
-            .fontSize(12)
-            .fontColor(AppTheme.colors.secondaryText)
-            .onClick(() => this.onSwitchTab(1));
+        if (size !== 'compact') {
+          Row() {
+            Text('查看全部 >')
+              .fontSize(12)
+              .fontColor(AppTheme.colors.secondaryText)
+              .onClick(() => this.onSwitchTab(1));
+          }
+          .width('100%')
+          .justifyContent(FlexAlign.Center)
+          .margin({ top: 4 });
         }
-        .width('100%')
-        .justifyContent(FlexAlign.Center)
-        .margin({ top: 4 });
       } else {
-        this.emptyToday();
+        if (size === 'compact') {
+          Text('今天还没有记账')
+            .fontSize(13)
+            .fontColor(AppTheme.colors.secondaryText)
+            .width('100%')
+            .margin({ top: 6 });
+        } else {
+          this.emptyToday();
+        }
       }
     }
     .width('100%')
-    .padding(12)
+    .padding(size === 'compact' ? 10 : 12)
     .backgroundColor(this.getHomeCardBackgroundColor())
     .borderRadius(AppTheme.radius.card)
     .border({ width: 1, color: AppTheme.colors.cardBorder })
@@ -556,7 +580,8 @@ export struct HomePage {
       color: AppTheme.colors.cardShadow,
       offsetX: 0,
       offsetY: 4
-    });
+    })
+    .margin({ bottom: size === 'compact' ? 10 : 14 });
   }
 
   build() {
