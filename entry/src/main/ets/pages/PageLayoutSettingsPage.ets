@@ -1,5 +1,6 @@
 import { PageUi } from './PageUi';
 import { PageCardLayoutConfig, PageCardLayoutItem } from '../models/PageCardLayoutModel';
+import { CustomCardService } from '../services/CustomCardService';
 import { PageCardLayoutService } from '../services/PageCardLayoutService';
 import { AppTheme } from '../theme/AppTheme';
 
@@ -32,6 +33,11 @@ struct PageLayoutSettingsPage {
     this.loadLayout();
   }
 
+  // onPageShow 从自定义卡片编辑页返回时刷新布局列表。
+  onPageShow(): void {
+    this.loadLayout();
+  }
+
   // loadLayout 读取当前页面布局配置。
   loadLayout(): void {
     this.clearDragSort();
@@ -55,6 +61,11 @@ struct PageLayoutSettingsPage {
     }
     this.currentPageKey = pageKey;
     this.loadLayout();
+  }
+
+  // openCustomCardEditPage 打开自定义卡片新建页面。
+  openCustomCardEditPage(): void {
+    PageUi.pushUrl(this.getUIContext(), 'pages/CustomCardEditPage');
   }
 
   // getCurrentPageTitle 返回当前页面名称。
@@ -86,6 +97,25 @@ struct PageLayoutSettingsPage {
     }
     items[index].size = size;
     this.saveLayout(items);
+  }
+
+  // deleteCustomCard 删除自定义卡片定义并从首页布局中移除。
+  deleteCustomCard(item: PageCardLayoutItem): void {
+    if (!PageCardLayoutService.isCustomCardKey(item.cardKey) || this.currentPageKey !== 'home') {
+      return;
+    }
+    let context = PageUi.getAbilityContext(this.getUIContext());
+    CustomCardService.deleteCustomCard(context, item.cardKey)
+      .then(() => PageCardLayoutService.removeCardFromPageLayout(context, 'home', item.cardKey))
+      .then((config: PageCardLayoutConfig) => {
+        this.layoutItems = config.cards;
+        this.layoutMode = config.layoutMode;
+        this.notifyPageLayoutChanged();
+        PageUi.showToast(this.getUIContext(), '已删除自定义卡片');
+      })
+      .catch(() => {
+        PageUi.showToast(this.getUIContext(), '删除自定义卡片失败');
+      });
   }
 
   // switchLayoutMode 切换当前页面的布局编辑模式。
@@ -515,6 +545,18 @@ struct PageLayoutSettingsPage {
       .alignItems(VerticalAlign.Center)
       .margin({ top: 10 });
 
+      if (PageCardLayoutService.isCustomCardKey(item.cardKey)) {
+        Button('删除自定义卡片')
+          .width('100%')
+          .height(34)
+          .fontSize(12)
+          .fontColor(AppTheme.colors.warningRed)
+          .backgroundColor('#FFFFEFEF')
+          .borderRadius(17)
+          .margin({ top: 10 })
+          .onClick(() => this.deleteCustomCard(item));
+      }
+
       Row() {
         Button('左')
           .height(30)
@@ -668,6 +710,7 @@ struct PageLayoutSettingsPage {
           .enabled(index < this.layoutItems.length - 1)
           .margin({ left: 8 })
           .onClick(() => this.moveCard(index, 1));
+
       }
       .width('100%')
       .alignItems(VerticalAlign.Center);
@@ -686,6 +729,18 @@ struct PageLayoutSettingsPage {
       .width('100%')
       .alignItems(VerticalAlign.Center)
       .margin({ top: 10 });
+
+      if (PageCardLayoutService.isCustomCardKey(item.cardKey)) {
+        Button('删除自定义卡片')
+          .width('100%')
+          .height(34)
+          .fontSize(12)
+          .fontColor(AppTheme.colors.warningRed)
+          .backgroundColor('#FFFFEFEF')
+          .borderRadius(17)
+          .margin({ top: 10 })
+          .onClick(() => this.deleteCustomCard(item));
+      }
     }
     .width('100%')
     .padding({ left: 8, right: 8, top: 10, bottom: 10 })
@@ -734,6 +789,19 @@ struct PageLayoutSettingsPage {
         .border({ width: 1, color: AppTheme.colors.cardBorder })
         .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 3 })
         .margin({ bottom: 16 });
+
+        if (this.currentPageKey === 'home') {
+          Button('添加自定义卡片')
+            .width('100%')
+            .height(42)
+            .fontSize(14)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(AppTheme.colors.whiteText)
+            .backgroundColor(AppTheme.colors.primaryOrange)
+            .borderRadius(AppTheme.radius.button)
+            .margin({ bottom: 16 })
+            .onClick(() => this.openCustomCardEditPage());
+        }
 
         Row() {
           this.layoutModeButton('flow', '列表模式');

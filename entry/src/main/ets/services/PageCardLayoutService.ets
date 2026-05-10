@@ -1,5 +1,6 @@
 import { common } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
+import { CustomCardDefinition } from '../models/CustomCardModel';
 import { PageCardLayoutConfig, PageCardLayoutItem } from '../models/PageCardLayoutModel';
 
 // PageCardLayoutService 负责页面卡片布局的本地持久化。
@@ -27,6 +28,60 @@ export class PageCardLayoutService {
     let normalized = PageCardLayoutService.mergeWithDefaultLayout(config.pageKey, config);
     await store.put(PageCardLayoutService.getLayoutKey(config.pageKey), JSON.stringify(normalized));
     await store.flush();
+  }
+
+  // addCustomCardToHomeLayout 将自定义卡片添加到首页自由布局。
+  static async addCustomCardToHomeLayout(context: common.Context, card: CustomCardDefinition): Promise<PageCardLayoutConfig> {
+    let currentConfig = await PageCardLayoutService.loadPageLayout(context, 'home');
+    let cards = PageCardLayoutService.copyLayoutItems(currentConfig.cards);
+    let exists = false;
+    let maxOrder = 0;
+    let maxBottom = 0;
+    cards.forEach((item: PageCardLayoutItem) => {
+      if (item.order > maxOrder) {
+        maxOrder = item.order;
+      }
+      let bottom = item.y + item.h;
+      if (bottom > maxBottom) {
+        maxBottom = bottom;
+      }
+      if (item.cardKey === card.cardKey) {
+        item.title = card.title;
+        item.visible = true;
+        exists = true;
+      }
+    });
+    if (!exists) {
+      cards.push(PageCardLayoutService.createDefaultItem('home', card.cardKey, card.title, true,
+        maxOrder + 1, 'normal', 0, maxBottom + 20, 100, 140));
+    }
+    let config: PageCardLayoutConfig = {
+      pageKey: 'home',
+      cards: cards,
+      layoutMode: 'free',
+      updatedAt: new Date().toISOString()
+    };
+    await PageCardLayoutService.savePageLayout(context, config);
+    return PageCardLayoutService.loadPageLayout(context, 'home');
+  }
+
+  // removeCardFromPageLayout 从指定页面布局中移除一张卡片。
+  static async removeCardFromPageLayout(context: common.Context, pageKey: string, cardKey: string): Promise<PageCardLayoutConfig> {
+    let currentConfig = await PageCardLayoutService.loadPageLayout(context, pageKey);
+    let cards: PageCardLayoutItem[] = [];
+    currentConfig.cards.forEach((item: PageCardLayoutItem) => {
+      if (item.cardKey !== cardKey) {
+        cards.push(PageCardLayoutService.copyLayoutItem(item));
+      }
+    });
+    let config: PageCardLayoutConfig = {
+      pageKey: pageKey,
+      cards: cards,
+      layoutMode: currentConfig.layoutMode,
+      updatedAt: new Date().toISOString()
+    };
+    await PageCardLayoutService.savePageLayout(context, config);
+    return PageCardLayoutService.loadPageLayout(context, pageKey);
   }
 
   // applyFreeLayoutMode 将指定页面切换为自由布局模式，并补齐自由布局坐标。
@@ -79,6 +134,13 @@ export class PageCardLayoutService {
         }));
       }
     });
+    if (pageKey === 'home') {
+      currentConfig.cards.forEach((item: PageCardLayoutItem) => {
+        if (PageCardLayoutService.isCustomCardKey(item.cardKey)) {
+          cards.push(PageCardLayoutService.copyLayoutItem(item));
+        }
+      });
+    }
     let config: PageCardLayoutConfig = {
       pageKey: pageKey,
       cards: cards,
@@ -199,6 +261,15 @@ export class PageCardLayoutService {
         cards.push(PageCardLayoutService.normalizeLayoutItem(pageKey, defaultItem, savedItem));
       }
     });
+    if (pageKey === 'home' && config !== undefined && config !== null && config.cards !== undefined &&
+      config.cards !== null) {
+      config.cards.forEach((item: PageCardLayoutItem) => {
+        if (PageCardLayoutService.isCustomCardKey(item.cardKey) &&
+          PageCardLayoutService.findSavedItem({ pageKey: pageKey, cards: cards, layoutMode: layoutMode, updatedAt: updatedAt }, item.cardKey) === undefined) {
+          cards.push(PageCardLayoutService.normalizeCustomLayoutItem(pageKey, item, cards.length + 1));
+        }
+      });
+    }
     cards.sort((left: PageCardLayoutItem, right: PageCardLayoutItem) => left.order - right.order);
     return {
       pageKey: pageKey,
@@ -290,6 +361,23 @@ export class PageCardLayoutService {
     };
   }
 
+  // normalizeCustomLayoutItem 补齐并校验自定义卡片布局配置。
+  private static normalizeCustomLayoutItem(pageKey: string, item: PageCardLayoutItem, defaultOrder: number): PageCardLayoutItem {
+    let width = PageCardLayoutService.normalizeWidth(item.w, 100);
+    return {
+      pageKey: pageKey,
+      cardKey: item.cardKey,
+      title: typeof item.title === 'string' && item.title.length > 0 ? item.title : '自定义卡片',
+      visible: typeof item.visible === 'boolean' ? item.visible : true,
+      order: PageCardLayoutService.normalizeOrder(item.order, defaultOrder),
+      size: PageCardLayoutService.normalizeSize(item.size, 'normal'),
+      x: PageCardLayoutService.normalizeX(item.x, width, 0),
+      y: PageCardLayoutService.normalizeY(item.y, 0),
+      w: width,
+      h: PageCardLayoutService.normalizeHeight(item.h, 140)
+    };
+  }
+
   // createDefaultItem 创建带默认自由布局坐标的卡片配置。
   private static createDefaultItem(pageKey: string, cardKey: string, title: string, visible: boolean, order: number,
     size: string, x: number, y: number, w: number, h: number): PageCardLayoutItem {
@@ -313,6 +401,11 @@ export class PageCardLayoutService {
       return 'free';
     }
     return 'flow';
+  }
+
+  // isCustomCardKey 判断是否为自定义卡片标识。
+  static isCustomCardKey(cardKey: string): boolean {
+    return typeof cardKey === 'string' && cardKey.indexOf('custom_card_') === 0;
   }
 
   // normalizeOrder 校验排序值，非法时使用默认排序。

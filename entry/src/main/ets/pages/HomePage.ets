@@ -4,7 +4,9 @@ import { CategoryIcon } from '../components/CategoryIcon';
 import { MockData } from '../mock/MockData';
 import { LedgerRecord, RecordType } from '../models/RecordModel';
 import { AccountModel } from '../models/AccountModel';
+import { CustomCardDefinition } from '../models/CustomCardModel';
 import { PageCardLayoutConfig, PageCardLayoutItem } from '../models/PageCardLayoutModel';
+import { CustomCardService } from '../services/CustomCardService';
 import { PageCardLayoutService } from '../services/PageCardLayoutService';
 import { AppTheme } from '../theme/AppTheme';
 import { NetAssetService, NetAssetOverview, NetAssetPoint } from '../services/NetAssetService';
@@ -19,6 +21,7 @@ export struct HomePage {
   @Prop cardBackgroundImage: string = AppTheme.cutePinkTheme.cardBackgroundImage;
   @State homeCardLayoutItems: PageCardLayoutItem[] = [];
   @State homeCardLayoutMode: string = 'flow';
+  @State customCards: CustomCardDefinition[] = [];
   // themeRefreshVersion 用于主题切换后刷新首页样式，不影响首页真实账单数据。
   @StorageLink('xiaoyu_theme_refresh_version') themeRefreshVersion: number = 0;
   // cardLayoutRefreshVersion 用于布局设置页保存后刷新首页卡片顺序和显隐。
@@ -31,11 +34,13 @@ export struct HomePage {
   // aboutToAppear 进入首页时加载首页卡片布局。
   aboutToAppear(): void {
     this.loadHomeCardLayout();
+    this.loadHomeCustomCards();
   }
 
   // handleCardLayoutRefresh 响应页面布局设置保存后的刷新信号。
   handleCardLayoutRefresh(): void {
     this.loadHomeCardLayout();
+    this.loadHomeCustomCards();
   }
 
   // loadHomeCardLayout 读取首页卡片顺序和显示状态。
@@ -49,6 +54,17 @@ export struct HomePage {
         let defaultConfig = PageCardLayoutService.getDefaultLayout('home');
         this.homeCardLayoutItems = defaultConfig.cards;
         this.homeCardLayoutMode = 'flow';
+      });
+  }
+
+  // loadHomeCustomCards 读取首页可用的自定义静态卡片。
+  loadHomeCustomCards(): void {
+    CustomCardService.loadCustomCards(PageUi.getAbilityContext(this.getUIContext()))
+      .then((cards: CustomCardDefinition[]) => {
+        this.customCards = cards;
+      })
+      .catch(() => {
+        this.customCards = [];
       });
   }
 
@@ -166,6 +182,47 @@ export struct HomePage {
     return AppTheme.currentTheme.cardBackgroundColor;
   }
 
+  // getCustomCard 查找指定自定义卡片定义。
+  getCustomCard(cardKey: string): CustomCardDefinition | null {
+    let result: CustomCardDefinition | null = null;
+    this.customCards.forEach((card: CustomCardDefinition) => {
+      if (card.cardKey === cardKey) {
+        result = card;
+      }
+    });
+    return result;
+  }
+
+  // getCustomCardTitle 返回自定义卡片标题，缺失时显示兜底文案。
+  getCustomCardTitle(cardKey: string): string {
+    let card = this.getCustomCard(cardKey);
+    return card === null ? '自定义卡片不存在' : card.title;
+  }
+
+  // getCustomCardContent 返回自定义卡片正文。
+  getCustomCardContent(cardKey: string): string {
+    let card = this.getCustomCard(cardKey);
+    return card === null ? '请在页面布局中删除后重新添加' : card.content;
+  }
+
+  // getCustomCardIcon 返回自定义卡片图标。
+  getCustomCardIcon(cardKey: string): string {
+    let card = this.getCustomCard(cardKey);
+    return card === null ? '!' : card.icon;
+  }
+
+  // getCustomCardBackgroundColor 返回自定义卡片背景色。
+  getCustomCardBackgroundColor(cardKey: string): string {
+    let card = this.getCustomCard(cardKey);
+    return card === null ? AppTheme.colors.cardBackground : card.backgroundColor;
+  }
+
+  // getCustomCardTextColor 返回自定义卡片文字颜色。
+  getCustomCardTextColor(cardKey: string): string {
+    let card = this.getCustomCard(cardKey);
+    return card === null ? AppTheme.colors.titleText : card.textColor;
+  }
+
   // getHomeFreeCanvasHeight 根据首页自由布局卡片底部位置计算画布高度。
   getHomeFreeCanvasHeight(): number {
     let maxBottom = 720;
@@ -263,7 +320,9 @@ export struct HomePage {
   // homeLayoutCard 按卡片配置渲染首页对应功能块。
   @Builder
   homeLayoutCard(item: PageCardLayoutItem) {
-    if (item.cardKey === 'home_summary') {
+    if (PageCardLayoutService.isCustomCardKey(item.cardKey)) {
+      this.customHomeCard(item);
+    } else if (item.cardKey === 'home_summary') {
       this.homeSummaryCard(item.size);
     } else if (item.cardKey === 'home_net_asset') {
       this.netAssetCard(item.size);
@@ -276,12 +335,99 @@ export struct HomePage {
   @Builder
   homeFreeLayoutCard(item: PageCardLayoutItem) {
     Column() {
-      this.homeLayoutCard(item);
+      if (PageCardLayoutService.isCustomCardKey(item.cardKey)) {
+        this.customHomeFreeCard(item);
+      } else {
+        this.homeLayoutCard(item);
+      }
     }
     .width(item.w.toString() + '%')
     .height(item.h)
     .clip(true)
     .position({ x: item.x.toString() + '%', y: item.y });
+  }
+
+  // customHomeCard 渲染首页流式布局中的自定义静态卡片。
+  @Builder
+  customHomeCard(item: PageCardLayoutItem) {
+    Row() {
+      Text(this.getCustomCardIcon(item.cardKey))
+        .fontSize(18)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(this.getCustomCardTextColor(item.cardKey))
+        .textAlign(TextAlign.Center)
+        .width(42)
+        .height(42)
+        .borderRadius(21)
+        .backgroundColor('#22FFFFFF');
+      Column() {
+        Text(this.getCustomCardTitle(item.cardKey))
+          .fontSize(16)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(this.getCustomCardTextColor(item.cardKey))
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis });
+        Text(this.getCustomCardContent(item.cardKey))
+          .fontSize(13)
+          .fontColor(this.getCustomCardTextColor(item.cardKey))
+          .opacity(0.82)
+          .maxLines(item.size === 'compact' ? 2 : 4)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .margin({ top: 8 });
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
+      .margin({ left: 12 });
+    }
+    .width('100%')
+    .height(item.size === 'compact' ? 104 : item.size === 'large' ? 178 : 140)
+    .padding(16)
+    .backgroundColor(this.getCustomCardBackgroundColor(item.cardKey))
+    .borderRadius(AppTheme.radius.card)
+    .border({ width: 1, color: AppTheme.colors.cardBorder })
+    .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+    .margin({ bottom: item.size === 'compact' ? 10 : 14 });
+  }
+
+  // customHomeFreeCard 渲染首页自由布局中的自定义静态卡片。
+  @Builder
+  customHomeFreeCard(item: PageCardLayoutItem) {
+    Row() {
+      Text(this.getCustomCardIcon(item.cardKey))
+        .fontSize(18)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(this.getCustomCardTextColor(item.cardKey))
+        .textAlign(TextAlign.Center)
+        .width(42)
+        .height(42)
+        .borderRadius(21)
+        .backgroundColor('#22FFFFFF');
+      Column() {
+        Text(this.getCustomCardTitle(item.cardKey))
+          .fontSize(16)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(this.getCustomCardTextColor(item.cardKey))
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis });
+        Text(this.getCustomCardContent(item.cardKey))
+          .fontSize(13)
+          .fontColor(this.getCustomCardTextColor(item.cardKey))
+          .opacity(0.82)
+          .maxLines(4)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .margin({ top: 8 });
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
+      .margin({ left: 12 });
+    }
+    .width('100%')
+    .height('100%')
+    .padding(16)
+    .backgroundColor(this.getCustomCardBackgroundColor(item.cardKey))
+    .borderRadius(AppTheme.radius.card)
+    .border({ width: 1, color: AppTheme.colors.cardBorder })
+    .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 });
   }
 
   // homeSummaryCard 渲染首页本月收支核心卡片。
