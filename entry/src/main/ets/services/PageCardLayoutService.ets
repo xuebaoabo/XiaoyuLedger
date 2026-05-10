@@ -75,6 +75,126 @@ export class PageCardLayoutService {
         updatedAt: ''
       };
     }
+    if (pageKey === 'bills') {
+      return {
+        pageKey: pageKey,
+        cards: [
+          {
+            pageKey: pageKey,
+            cardKey: 'bills_filter',
+            title: '筛选区域',
+            visible: true,
+            order: 1,
+            size: 'normal'
+          },
+          {
+            pageKey: pageKey,
+            cardKey: 'bills_summary',
+            title: '账单汇总',
+            visible: true,
+            order: 2,
+            size: 'normal'
+          },
+          {
+            pageKey: pageKey,
+            cardKey: 'bills_list',
+            title: '账单列表',
+            visible: true,
+            order: 3,
+            size: 'large'
+          }
+        ],
+        updatedAt: ''
+      };
+    }
+    if (pageKey === 'statistics') {
+      return {
+        pageKey: pageKey,
+        cards: [
+          {
+            pageKey: pageKey,
+            cardKey: 'statistics_overview',
+            title: '统计概览',
+            visible: true,
+            order: 1,
+            size: 'normal'
+          },
+          {
+            pageKey: pageKey,
+            cardKey: 'statistics_trend',
+            title: '收支趋势',
+            visible: true,
+            order: 2,
+            size: 'normal'
+          },
+          {
+            pageKey: pageKey,
+            cardKey: 'statistics_category',
+            title: '分类统计',
+            visible: true,
+            order: 3,
+            size: 'normal'
+          },
+          {
+            pageKey: pageKey,
+            cardKey: 'statistics_account',
+            title: '账户统计',
+            visible: true,
+            order: 4,
+            size: 'normal'
+          }
+        ],
+        updatedAt: ''
+      };
+    }
+    if (pageKey === 'profile') {
+      return {
+        pageKey: pageKey,
+        cards: [
+          {
+            pageKey: pageKey,
+            cardKey: 'profile_user',
+            title: '用户信息',
+            visible: true,
+            order: 1,
+            size: 'normal'
+          },
+          {
+            pageKey: pageKey,
+            cardKey: 'profile_assets',
+            title: '资产管理',
+            visible: true,
+            order: 2,
+            size: 'normal'
+          },
+          {
+            pageKey: pageKey,
+            cardKey: 'profile_theme',
+            title: '主题设置',
+            visible: true,
+            order: 3,
+            size: 'normal'
+          },
+          {
+            pageKey: pageKey,
+            cardKey: 'profile_backup',
+            title: '数据备份',
+            visible: true,
+            order: 4,
+            size: 'normal'
+          },
+          {
+            pageKey: pageKey,
+            cardKey: 'profile_more',
+            title: '其他功能',
+            visible: true,
+            order: 5,
+            size: 'normal'
+          }
+        ],
+        updatedAt: ''
+      };
+    }
     return {
       pageKey: pageKey,
       cards: [],

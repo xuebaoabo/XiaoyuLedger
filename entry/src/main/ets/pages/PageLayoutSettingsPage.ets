@@ -3,28 +3,62 @@ import { PageCardLayoutConfig, PageCardLayoutItem } from '../models/PageCardLayo
 import { PageCardLayoutService } from '../services/PageCardLayoutService';
 import { AppTheme } from '../theme/AppTheme';
 
+// LayoutPageOption 描述页面布局设置中的页面切换项。
+interface LayoutPageOption {
+  // pageKey 标识要配置的页面。
+  pageKey: string;
+  // title 显示页面名称。
+  title: string;
+}
+
 // PageLayoutSettingsPage 提供页面卡片显示和顺序设置。
 @Entry
 @Component
 struct PageLayoutSettingsPage {
   @State layoutItems: PageCardLayoutItem[] = [];
-  private homePageKey: string = 'home';
+  @State currentPageKey: string = 'home';
+  private pageOptions: LayoutPageOption[] = [
+    { pageKey: 'home', title: '首页' },
+    { pageKey: 'bills', title: '账单' },
+    { pageKey: 'statistics', title: '统计' },
+    { pageKey: 'profile', title: '我的' }
+  ];
 
-  // aboutToAppear 进入页面时加载首页卡片布局。
+  // aboutToAppear 进入页面时加载当前页面卡片布局。
   aboutToAppear(): void {
     this.loadLayout();
   }
 
-  // loadLayout 读取首页布局配置。
+  // loadLayout 读取当前页面布局配置。
   loadLayout(): void {
-    PageCardLayoutService.loadPageLayout(PageUi.getAbilityContext(this.getUIContext()), this.homePageKey)
+    PageCardLayoutService.loadPageLayout(PageUi.getAbilityContext(this.getUIContext()), this.currentPageKey)
       .then((config: PageCardLayoutConfig) => {
         this.layoutItems = config.cards;
       })
       .catch(() => {
-        this.layoutItems = PageCardLayoutService.getDefaultLayout(this.homePageKey).cards;
+        this.layoutItems = PageCardLayoutService.getDefaultLayout(this.currentPageKey).cards;
         PageUi.showToast(this.getUIContext(), '页面布局加载失败');
       });
+  }
+
+  // switchPage 切换当前要配置的页面。
+  switchPage(pageKey: string): void {
+    if (this.currentPageKey === pageKey) {
+      return;
+    }
+    this.currentPageKey = pageKey;
+    this.loadLayout();
+  }
+
+  // getCurrentPageTitle 返回当前页面名称。
+  getCurrentPageTitle(): string {
+    let title = '';
+    this.pageOptions.forEach((option: LayoutPageOption) => {
+      if (option.pageKey === this.currentPageKey) {
+        title = option.title;
+      }
+    });
+    return title.length > 0 ? title : '首页';
   }
 
   // toggleCardVisible 切换指定卡片显示状态并立即保存。
@@ -50,12 +84,12 @@ struct PageLayoutSettingsPage {
     this.saveLayout(this.reorderItems(items));
   }
 
-  // resetLayout 恢复首页默认布局。
+  // resetLayout 恢复当前页面默认布局。
   resetLayout(): void {
-    PageCardLayoutService.resetPageLayout(PageUi.getAbilityContext(this.getUIContext()), this.homePageKey)
+    PageCardLayoutService.resetPageLayout(PageUi.getAbilityContext(this.getUIContext()), this.currentPageKey)
       .then((config: PageCardLayoutConfig) => {
         this.layoutItems = config.cards;
-        this.notifyHomeLayoutChanged();
+        this.notifyPageLayoutChanged();
         PageUi.showToast(this.getUIContext(), '已恢复默认布局');
       })
       .catch(() => {
@@ -63,25 +97,25 @@ struct PageLayoutSettingsPage {
       });
   }
 
-  // saveLayout 保存首页布局并通知首页刷新。
+  // saveLayout 保存当前页面布局并通知页面刷新。
   saveLayout(items: PageCardLayoutItem[]): void {
     let config: PageCardLayoutConfig = {
-      pageKey: this.homePageKey,
+      pageKey: this.currentPageKey,
       cards: this.reorderItems(items),
       updatedAt: new Date().toISOString()
     };
     PageCardLayoutService.savePageLayout(PageUi.getAbilityContext(this.getUIContext()), config)
       .then(() => {
         this.layoutItems = config.cards;
-        this.notifyHomeLayoutChanged();
+        this.notifyPageLayoutChanged();
       })
       .catch(() => {
         PageUi.showToast(this.getUIContext(), '页面布局保存失败');
       });
   }
 
-  // notifyHomeLayoutChanged 通知首页重新读取卡片布局。
-  notifyHomeLayoutChanged(): void {
+  // notifyPageLayoutChanged 通知相关页面重新读取卡片布局。
+  notifyPageLayoutChanged(): void {
     let currentVersion = AppStorage.get<number>('xiaoyu_card_layout_refresh_version') ?? 0;
     AppStorage.setOrCreate('xiaoyu_card_layout_refresh_version', currentVersion + 1);
   }
@@ -118,7 +152,22 @@ struct PageLayoutSettingsPage {
     return result;
   }
 
-  // layoutCardRow 渲染单个首页卡片布局设置项。
+  // pageOptionButton 渲染页面切换按钮。
+  @Builder
+  pageOptionButton(option: LayoutPageOption) {
+    Text(option.title)
+      .fontSize(14)
+      .fontWeight(this.currentPageKey === option.pageKey ? FontWeight.Bold : FontWeight.Regular)
+      .fontColor(this.currentPageKey === option.pageKey ? AppTheme.colors.whiteText : AppTheme.colors.normalText)
+      .textAlign(TextAlign.Center)
+      .height(36)
+      .layoutWeight(1)
+      .borderRadius(18)
+      .backgroundColor(this.currentPageKey === option.pageKey ? AppTheme.colors.primaryOrange : AppTheme.colors.lightOrangeBackground)
+      .onClick(() => this.switchPage(option.pageKey));
+  }
+
+  // layoutCardRow 渲染单个卡片布局设置项。
   @Builder
   layoutCardRow(item: PageCardLayoutItem, index: number) {
     Row() {
@@ -190,8 +239,21 @@ struct PageLayoutSettingsPage {
         .alignItems(VerticalAlign.Center)
         .margin({ bottom: 16 });
 
+        Row() {
+          ForEach(this.pageOptions, (option: LayoutPageOption) => {
+            this.pageOptionButton(option);
+          }, (option: LayoutPageOption) => option.pageKey)
+        }
+        .width('100%')
+        .padding(4)
+        .backgroundColor(AppTheme.colors.cardBackground)
+        .borderRadius(22)
+        .border({ width: 1, color: AppTheme.colors.cardBorder })
+        .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 3 })
+        .margin({ bottom: 16 });
+
         Column() {
-          Text('首页布局')
+          Text(this.getCurrentPageTitle() + '布局')
             .fontSize(16)
             .fontWeight(FontWeight.Bold)
             .fontColor(AppTheme.colors.titleText)

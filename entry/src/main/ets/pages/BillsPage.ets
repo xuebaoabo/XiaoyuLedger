@@ -3,9 +3,11 @@ import { CategoryIcon } from '../components/CategoryIcon';
 import { BillGroup, MockData } from '../mock/MockData';
 import { AccountModel } from '../models/AccountModel';
 import { CategoryModel } from '../models/CategoryModel';
+import { PageCardLayoutConfig, PageCardLayoutItem } from '../models/PageCardLayoutModel';
 import { LedgerRecord, RecordType } from '../models/RecordModel';
 import { AccountService } from '../services/AccountService';
 import { CategoryService } from '../services/CategoryService';
+import { PageCardLayoutService } from '../services/PageCardLayoutService';
 import { AppTheme } from '../theme/AppTheme';
 
 // BillsPage 按月份和日期分组展示本地账单。
@@ -16,6 +18,10 @@ export struct BillsPage {
   @Link categories: CategoryModel[];
   // themeRefreshVersion 用于主题切换后刷新账单页面样式，不影响账单筛选和编辑逻辑。
   @StorageLink('xiaoyu_theme_refresh_version') themeRefreshVersion: number = 0;
+  @State billsCardLayoutItems: PageCardLayoutItem[] = [];
+  // cardLayoutRefreshVersion 用于布局设置页保存后刷新账单页卡片顺序和显隐。
+  @StorageLink('xiaoyu_card_layout_refresh_version') @Watch('handleCardLayoutRefresh')
+  cardLayoutRefreshVersion: number = 0;
   @Link editingRecordId: string;
   @State editType: RecordType = RecordType.Expense;
   @State editAmountText: string = '';
@@ -46,6 +52,27 @@ export struct BillsPage {
   onRecordDeleted: (recordId: string) => void = (recordId: string) => {};
   filterTypes: string[] = ['全部', RecordType.Expense, RecordType.Income, RecordType.Transfer];
   monthOptions: number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+
+  // aboutToAppear 进入账单页时加载账单页卡片布局。
+  aboutToAppear(): void {
+    this.loadBillsCardLayout();
+  }
+
+  // handleCardLayoutRefresh 响应页面布局设置保存后的刷新信号。
+  handleCardLayoutRefresh(): void {
+    this.loadBillsCardLayout();
+  }
+
+  // loadBillsCardLayout 读取账单页卡片顺序和显示状态。
+  loadBillsCardLayout(): void {
+    PageCardLayoutService.loadPageLayout(PageUi.getAbilityContext(this.getUIContext()), 'bills')
+      .then((config: PageCardLayoutConfig) => {
+        this.billsCardLayoutItems = config.cards;
+      })
+      .catch(() => {
+        this.billsCardLayoutItems = PageCardLayoutService.getDefaultLayout('bills').cards;
+      });
+  }
 
   // toggleFilterPanel 切换账单筛选面板显示状态。
   toggleFilterPanel(): void {
@@ -1536,6 +1563,116 @@ export struct BillsPage {
     .margin({ bottom: 18 })
   }
 
+  // billsLayoutCard 按卡片配置渲染账单页对应区域。
+  @Builder
+  billsLayoutCard(item: PageCardLayoutItem) {
+    if (item.cardKey === 'bills_filter') {
+      this.billsFilterCard();
+    } else if (item.cardKey === 'bills_summary') {
+      this.billsSummaryCard();
+    } else if (item.cardKey === 'bills_list') {
+      this.billsListCard();
+    }
+  }
+
+  // billsFilterCard 渲染账单页筛选和月份区域。
+  @Builder
+  billsFilterCard() {
+    Column() {
+      Row() {
+        Text('账单')
+          .fontSize(26)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.titleText);
+        Text(this.getFilterSummary())
+          .fontSize(12)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.primaryOrange)
+          .textAlign(TextAlign.Center)
+          .padding({ left: 12, right: 12 })
+          .height(38)
+          .borderRadius(19)
+          .backgroundColor(AppTheme.colors.lightOrangeBackground)
+          .onClick(() => this.toggleFilterPanel());
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.SpaceBetween)
+      .alignItems(VerticalAlign.Center)
+      .margin({ bottom: 16 });
+
+      this.searchBar();
+
+      if (this.showFilterPanel) {
+        this.filterPanel();
+      }
+
+      Row() {
+        Text('‹')
+          .fontSize(24)
+          .fontColor(AppTheme.colors.secondaryText)
+          .onClick(() => this.changeViewMonth(-1));
+        Text(this.getViewMonthText())
+          .fontSize(17)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.titleText)
+          .onClick(() => this.toggleViewMonthPanel());
+        Text('›')
+          .fontSize(24)
+          .fontColor(AppTheme.colors.secondaryText)
+          .onClick(() => this.changeViewMonth(1));
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.SpaceBetween)
+      .alignItems(VerticalAlign.Center)
+      .padding({ left: 10, right: 10 })
+      .margin({ bottom: 14 });
+
+      if (this.showViewMonthPanel) {
+        this.viewMonthPanel();
+      }
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Center)
+  }
+
+  // billsSummaryCard 渲染账单页月度汇总区域。
+  @Builder
+  billsSummaryCard() {
+    Row() {
+      this.summaryItem('支出', MockData.getMonthExpense(this.getVisibleRecords()), AppTheme.colors.expenseOrange);
+      this.summaryItem('收入', MockData.getMonthIncome(this.getVisibleRecords()), AppTheme.colors.incomeGreen);
+      this.summaryItem('结余', MockData.getMonthIncome(this.getVisibleRecords()) - MockData.getMonthExpense(this.getVisibleRecords()), AppTheme.colors.titleText);
+    }
+    .width('100%')
+    .padding(18)
+    .borderRadius(AppTheme.radius.card)
+    .linearGradient({
+      angle: 135,
+      colors: [[AppTheme.colors.lightOrangeBackground, 0.0], [AppTheme.colors.lightCardBackground, 1.0]]
+    })
+    .border({ width: 1, color: AppTheme.colors.cardBorder })
+    .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+    .margin({ bottom: 20 });
+  }
+
+  // billsListCard 渲染账单页列表区域。
+  @Builder
+  billsListCard() {
+    Column() {
+      this.resultMetaBar();
+
+      if (MockData.getBillGroups(this.getVisibleRecords()).length === 0) {
+        this.emptyBills(this.getListEmptyTitle(), this.getListEmptyHint());
+      } else {
+        ForEach(MockData.getBillGroups(this.getVisibleRecords()), (group: BillGroup) => {
+          this.billGroup(group);
+        }, (group: BillGroup) => this.getBillGroupKey(group))
+      }
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Center)
+  }
+
   // build 组合账单页面。
   build() {
     if (this.editingRecordId.length > 0) {
@@ -1546,87 +1683,15 @@ export struct BillsPage {
       Column() {
         Scroll() {
           Column() {
-          Row() {
-            Text('账单')
-              .fontSize(26)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(AppTheme.colors.titleText);
-            Text(this.getFilterSummary())
-              .fontSize(12)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(AppTheme.colors.primaryOrange)
-              .textAlign(TextAlign.Center)
-              .padding({ left: 12, right: 12 })
-              .height(38)
-              .borderRadius(19)
-              .backgroundColor(AppTheme.colors.lightOrangeBackground)
-              .onClick(() => this.toggleFilterPanel());
+            ForEach(this.billsCardLayoutItems, (item: PageCardLayoutItem) => {
+              if (item.visible) {
+                this.billsLayoutCard(item);
+              }
+            }, (item: PageCardLayoutItem) => item.cardKey)
           }
           .width('100%')
-          .justifyContent(FlexAlign.SpaceBetween)
-          .alignItems(VerticalAlign.Center)
-          .margin({ bottom: 16 });
-
-          this.searchBar();
-
-          if (this.showFilterPanel) {
-            this.filterPanel();
-          }
-
-          Row() {
-            Text('‹')
-              .fontSize(24)
-              .fontColor(AppTheme.colors.secondaryText)
-              .onClick(() => this.changeViewMonth(-1));
-            Text(this.getViewMonthText())
-              .fontSize(17)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(AppTheme.colors.titleText)
-              .onClick(() => this.toggleViewMonthPanel());
-            Text('›')
-              .fontSize(24)
-              .fontColor(AppTheme.colors.secondaryText)
-              .onClick(() => this.changeViewMonth(1));
-          }
-          .width('100%')
-          .justifyContent(FlexAlign.SpaceBetween)
-          .alignItems(VerticalAlign.Center)
-          .padding({ left: 10, right: 10 })
-          .margin({ bottom: 14 });
-
-          Row() {
-            this.summaryItem('支出', MockData.getMonthExpense(this.getVisibleRecords()), AppTheme.colors.expenseOrange);
-            this.summaryItem('收入', MockData.getMonthIncome(this.getVisibleRecords()), AppTheme.colors.incomeGreen);
-            this.summaryItem('结余', MockData.getMonthIncome(this.getVisibleRecords()) - MockData.getMonthExpense(this.getVisibleRecords()), AppTheme.colors.titleText);
-          }
-          .width('100%')
-          .padding(18)
-          .borderRadius(AppTheme.radius.card)
-          .linearGradient({
-            angle: 135,
-            colors: [[AppTheme.colors.lightOrangeBackground, 0.0], [AppTheme.colors.lightCardBackground, 1.0]]
-          })
-          .border({ width: 1, color: AppTheme.colors.cardBorder })
-          .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
-          .margin({ bottom: 20 });
-
-          if (this.showViewMonthPanel) {
-            this.viewMonthPanel();
-          }
-
-          this.resultMetaBar();
-
-          if (MockData.getBillGroups(this.getVisibleRecords()).length === 0) {
-            this.emptyBills(this.getListEmptyTitle(), this.getListEmptyHint());
-          } else {
-            ForEach(MockData.getBillGroups(this.getVisibleRecords()), (group: BillGroup) => {
-              this.billGroup(group);
-            }, (group: BillGroup) => this.getBillGroupKey(group))
-          }
-        }
-        .width('100%')
-        .constraintSize({ minHeight: '100%' })
-        .padding({ left: 18, right: 18, top: 18, bottom: 118 })
+          .constraintSize({ minHeight: '100%' })
+          .padding({ left: 18, right: 18, top: 18, bottom: 118 })
         }
         .width('100%')
         .layoutWeight(1)

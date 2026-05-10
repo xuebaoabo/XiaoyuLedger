@@ -2,7 +2,9 @@ import { common } from '@kit.AbilityKit';
 import { PageUi } from './PageUi';
 import { CloudUserProfile } from '../models/CloudAccountModel';
 import { MockData, ProfileFeature } from '../mock/MockData';
+import { PageCardLayoutConfig, PageCardLayoutItem } from '../models/PageCardLayoutModel';
 import { CloudAccountService } from '../services/CloudAccountService';
+import { PageCardLayoutService } from '../services/PageCardLayoutService';
 import { AppTheme } from '../theme/AppTheme';
 
 // ProfilePage 展示未登录状态和设置入口。
@@ -12,15 +14,37 @@ export struct ProfilePage {
   @State profileSubtitle: string = '登录后可开启云备份';
   // themeRefreshVersion 用于主题切换后刷新我的页面样式，不影响账号和设置逻辑。
   @StorageLink('xiaoyu_theme_refresh_version') themeRefreshVersion: number = 0;
+  @State profileCardLayoutItems: PageCardLayoutItem[] = [];
+  // cardLayoutRefreshVersion 用于布局设置页保存后刷新我的页卡片顺序和显隐。
+  @StorageLink('xiaoyu_card_layout_refresh_version') @Watch('handleCardLayoutRefresh')
+  cardLayoutRefreshVersion: number = 0;
 
-  // aboutToAppear 进入我的页面时加载账号状态。
+  // aboutToAppear 进入我的页面时加载账号状态和卡片布局。
   aboutToAppear(): void {
     this.refreshProfileState();
+    this.loadProfileCardLayout();
   }
 
-  // onPageShow 从账号页返回时刷新账号状态。
+  // onPageShow 从账号页返回时刷新账号状态和卡片布局。
   onPageShow(): void {
     this.refreshProfileState();
+    this.loadProfileCardLayout();
+  }
+
+  // handleCardLayoutRefresh 响应页面布局设置保存后的刷新信号。
+  handleCardLayoutRefresh(): void {
+    this.loadProfileCardLayout();
+  }
+
+  // loadProfileCardLayout 读取我的页卡片顺序和显示状态。
+  loadProfileCardLayout(): void {
+    PageCardLayoutService.loadPageLayout(PageUi.getAbilityContext(this.getUIContext()), 'profile')
+      .then((config: PageCardLayoutConfig) => {
+        this.profileCardLayoutItems = config.cards;
+      })
+      .catch(() => {
+        this.profileCardLayoutItems = PageCardLayoutService.getDefaultLayout('profile').cards;
+      });
   }
 
   // refreshProfileState 刷新我的页面账号展示。
@@ -116,6 +140,54 @@ export struct ProfilePage {
     };
   }
 
+  // getProfileFeature 按标题返回我的页已有功能入口。
+  getProfileFeature(title: string): ProfileFeature {
+    let selectedFeature: ProfileFeature = {
+      title: title,
+      icon: '设',
+      color: AppTheme.colors.lightOrangeBackground
+    };
+    MockData.profileFeatures.forEach((feature: ProfileFeature) => {
+      if (feature.title === title) {
+        selectedFeature = feature;
+      }
+    });
+    return selectedFeature;
+  }
+
+  // getProfileGroupFeatures 返回指定卡片内的功能入口列表。
+  getProfileGroupFeatures(cardKey: string): ProfileFeature[] {
+    if (cardKey === 'profile_assets') {
+      return [
+        this.getProfileFeature('账户管理'),
+        this.getProfileFeature('预算设置')
+      ];
+    }
+    if (cardKey === 'profile_theme') {
+      return [
+        this.getProfileFeature('主题设置')
+      ];
+    }
+    if (cardKey === 'profile_backup') {
+      return [
+        this.getProfileFeature('账号与云同步'),
+        this.getProfileFeature('数据备份'),
+        this.getProfileFeature('数据导出')
+      ];
+    }
+    if (cardKey === 'profile_more') {
+      return [
+        this.getProfileFeature('智能记账助手'),
+        this.getProfileFeature('分类管理'),
+        this.getProfileFeature('账单模板'),
+        this.getProfileFeature('周期账单'),
+        this.getProfileFeature('账单标签'),
+        this.getProfileFeature('关于应用')
+      ];
+    }
+    return [];
+  }
+
   // featureRow 渲染我的页面功能入口。
   @Builder
   featureRow(feature: ProfileFeature) {
@@ -145,6 +217,108 @@ export struct ProfilePage {
         .onClick(() => this.openFeature(feature));
   }
 
+  // profileLayoutCard 按卡片配置渲染我的页对应区域。
+  @Builder
+  profileLayoutCard(item: PageCardLayoutItem) {
+    if (item.cardKey === 'profile_user') {
+      this.profileUserCard();
+    } else {
+      this.profileFeatureCard(this.getProfileGroupFeatures(item.cardKey));
+    }
+  }
+
+  // profileUserCard 渲染我的页用户信息区域。
+  @Builder
+  profileUserCard() {
+    Row() {
+      if (this.profileName === '未登录') {
+        Image($r('app.media.cute_home'))
+          .width(58)
+          .height(58)
+          .objectFit(ImageFit.Cover)
+          .borderRadius(29)
+          .clip(true)
+          .backgroundColor(AppTheme.colors.cardBackground)
+          .border({ width: 1, color: AppTheme.colors.cardBorder });
+      } else {
+        Text(this.getAvatarText())
+          .fontSize(24)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.whiteText)
+          .textAlign(TextAlign.Center)
+          .width(58)
+          .height(58)
+          .borderRadius(29)
+          .backgroundColor(AppTheme.colors.primaryOrange);
+      }
+      Column() {
+        Text(this.profileName)
+          .fontSize(18)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.titleText);
+        Text(this.profileSubtitle)
+          .fontSize(13)
+          .fontColor(AppTheme.colors.secondaryText)
+          .margin({ top: 5 });
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
+      .margin({ left: 14 });
+      Button(this.profileName === '未登录' ? '立即登录' : '云同步')
+        .height(34)
+        .fontSize(13)
+        .fontColor(AppTheme.colors.whiteText)
+        .backgroundColor(AppTheme.colors.primaryOrange)
+        .borderRadius(17)
+        .padding({ left: 14, right: 14 })
+        .onClick(() => PageUi.pushUrl(this.getUIContext(), 'pages/CloudAccountPage'));
+    }
+    .width('100%')
+    .padding(18)
+    .backgroundColor(AppTheme.colors.cardBackground)
+    .borderRadius(AppTheme.radius.heroCard)
+    .border({ width: 1, color: AppTheme.colors.cardBorder })
+    .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+    .margin({ bottom: 18 });
+  }
+
+  // profileFeatureCard 渲染我的页一组功能入口。
+  @Builder
+  profileFeatureCard(features: ProfileFeature[]) {
+    if (features.length > 0) {
+      Column() {
+        ForEach(features, (feature: ProfileFeature, index: number) => {
+          this.featureRow(feature);
+          if (index < features.length - 1) {
+            Divider().height(1).color(AppTheme.colors.divider);
+          }
+        }, (feature: ProfileFeature) => feature.title)
+      }
+      .width('100%')
+      .padding({ left: 16, right: 16 })
+      .backgroundColor(AppTheme.colors.cardBackground)
+      .borderRadius(AppTheme.radius.card)
+      .border({ width: 1, color: AppTheme.colors.cardBorder })
+      .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+      .margin({ bottom: 18 });
+    }
+  }
+
+  // profileLayoutEntryCard 渲染固定的页面布局入口，避免用户隐藏后无法进入设置。
+  @Builder
+  profileLayoutEntryCard() {
+    Column() {
+      this.featureRow(this.getPageLayoutFeature());
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16 })
+    .backgroundColor(AppTheme.colors.cardBackground)
+    .borderRadius(AppTheme.radius.card)
+    .border({ width: 1, color: AppTheme.colors.cardBorder })
+    .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+    .margin({ bottom: 18 });
+  }
+
   // build 组合我的页面内容。
   build() {
     Scroll() {
@@ -156,73 +330,13 @@ export struct ProfilePage {
           .width('100%')
           .margin({ bottom: 18 });
 
-        Row() {
-          if (this.profileName === '未登录') {
-            Image($r('app.media.cute_home'))
-              .width(58)
-              .height(58)
-              .objectFit(ImageFit.Cover)
-              .borderRadius(29)
-              .clip(true)
-              .backgroundColor(AppTheme.colors.cardBackground)
-              .border({ width: 1, color: AppTheme.colors.cardBorder });
-          } else {
-            Text(this.getAvatarText())
-              .fontSize(24)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(AppTheme.colors.whiteText)
-              .textAlign(TextAlign.Center)
-              .width(58)
-              .height(58)
-              .borderRadius(29)
-              .backgroundColor(AppTheme.colors.primaryOrange);
+        ForEach(this.profileCardLayoutItems, (item: PageCardLayoutItem) => {
+          if (item.visible) {
+            this.profileLayoutCard(item);
           }
-          Column() {
-            Text(this.profileName)
-              .fontSize(18)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(AppTheme.colors.titleText);
-            Text(this.profileSubtitle)
-              .fontSize(13)
-              .fontColor(AppTheme.colors.secondaryText)
-              .margin({ top: 5 });
-          }
-          .layoutWeight(1)
-          .alignItems(HorizontalAlign.Start)
-          .margin({ left: 14 });
-          Button(this.profileName === '未登录' ? '立即登录' : '云同步')
-            .height(34)
-            .fontSize(13)
-            .fontColor(AppTheme.colors.whiteText)
-            .backgroundColor(AppTheme.colors.primaryOrange)
-            .borderRadius(17)
-            .padding({ left: 14, right: 14 })
-            .onClick(() => PageUi.pushUrl(this.getUIContext(), 'pages/CloudAccountPage'));
-        }
-        .width('100%')
-        .padding(18)
-        .backgroundColor(AppTheme.colors.cardBackground)
-        .borderRadius(AppTheme.radius.heroCard)
-        .border({ width: 1, color: AppTheme.colors.cardBorder })
-        .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
-        .margin({ bottom: 18 });
+        }, (item: PageCardLayoutItem) => item.cardKey)
 
-        Column() {
-          this.featureRow(this.getPageLayoutFeature());
-          Divider().height(1).color(AppTheme.colors.divider);
-          ForEach(MockData.profileFeatures, (feature: ProfileFeature, index: number) => {
-            this.featureRow(feature);
-            if (index < MockData.profileFeatures.length - 1) {
-              Divider().height(1).color(AppTheme.colors.divider);
-            }
-          }, (feature: ProfileFeature) => feature.title)
-        }
-        .width('100%')
-        .padding({ left: 16, right: 16 })
-        .backgroundColor(AppTheme.colors.cardBackground)
-        .borderRadius(AppTheme.radius.card)
-        .border({ width: 1, color: AppTheme.colors.cardBorder })
-        .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 });
+        this.profileLayoutEntryCard();
 
         Text('记账 App v1.0.0')
           .fontSize(12)

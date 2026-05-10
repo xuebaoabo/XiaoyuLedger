@@ -1,8 +1,11 @@
+import { PageUi } from './PageUi';
 import { MockData, StatisticItem } from '../mock/MockData';
 import { AccountModel } from '../models/AccountModel';
 import { CategoryModel } from '../models/CategoryModel';
+import { PageCardLayoutConfig, PageCardLayoutItem } from '../models/PageCardLayoutModel';
 import { LedgerRecord, RecordType } from '../models/RecordModel';
 import { CategoryService } from '../services/CategoryService';
+import { PageCardLayoutService } from '../services/PageCardLayoutService';
 import { AppTheme } from '../theme/AppTheme';
 
 // PeriodModeOption 描述统计页按月和按年查看的切换项。
@@ -36,6 +39,10 @@ export struct StatisticsPage {
   @Link categories: CategoryModel[];
   // themeRefreshVersion 用于主题切换后刷新统计页面样式，不影响统计计算逻辑。
   @StorageLink('xiaoyu_theme_refresh_version') themeRefreshVersion: number = 0;
+  @State statisticsCardLayoutItems: PageCardLayoutItem[] = [];
+  // cardLayoutRefreshVersion 用于布局设置页保存后刷新统计页卡片顺序和显隐。
+  @StorageLink('xiaoyu_card_layout_refresh_version') @Watch('handleCardLayoutRefresh')
+  cardLayoutRefreshVersion: number = 0;
   @State selectedType: RecordType = RecordType.Expense;
   @State periodMode: string = 'month';
   @State viewYear: number = MockData.getCurrentYear();
@@ -44,6 +51,27 @@ export struct StatisticsPage {
     { title: '按月', value: 'month' },
     { title: '按年', value: 'year' }
   ];
+
+  // aboutToAppear 进入统计页时加载统计页卡片布局。
+  aboutToAppear(): void {
+    this.loadStatisticsCardLayout();
+  }
+
+  // handleCardLayoutRefresh 响应页面布局设置保存后的刷新信号。
+  handleCardLayoutRefresh(): void {
+    this.loadStatisticsCardLayout();
+  }
+
+  // loadStatisticsCardLayout 读取统计页卡片顺序和显示状态。
+  loadStatisticsCardLayout(): void {
+    PageCardLayoutService.loadPageLayout(PageUi.getAbilityContext(this.getUIContext()), 'statistics')
+      .then((config: PageCardLayoutConfig) => {
+        this.statisticsCardLayoutItems = config.cards;
+      })
+      .catch(() => {
+        this.statisticsCardLayoutItems = PageCardLayoutService.getDefaultLayout('statistics').cards;
+      });
+  }
 
   // changeType 切换统计类型。
   changeType(type: RecordType): void {
@@ -458,176 +486,216 @@ export struct StatisticsPage {
     .alignItems(HorizontalAlign.Center)
   }
 
+  // statisticsLayoutCard 按卡片配置渲染统计页对应区域。
+  @Builder
+  statisticsLayoutCard(item: PageCardLayoutItem) {
+    if (item.cardKey === 'statistics_overview') {
+      this.statisticsOverviewCard();
+    } else if (item.cardKey === 'statistics_trend') {
+      this.statisticsTrendCard();
+    } else if (item.cardKey === 'statistics_category') {
+      this.statisticsCategoryCard();
+    } else if (item.cardKey === 'statistics_account') {
+      this.statisticsAccountCard();
+    }
+  }
+
+  // statisticsOverviewCard 渲染统计页周期、类型和汇总区域。
+  @Builder
+  statisticsOverviewCard() {
+    Column() {
+      Row() {
+        Text('统计')
+          .fontSize(26)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.titleText);
+        Text('回到本期')
+          .fontSize(12)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.primaryOrange)
+          .textAlign(TextAlign.Center)
+          .height(36)
+          .padding({ left: 12, right: 12 })
+          .borderRadius(18)
+          .backgroundColor(AppTheme.colors.lightOrangeBackground)
+          .onClick(() => this.selectCurrentPeriod());
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.SpaceBetween)
+      .alignItems(VerticalAlign.Center)
+      .margin({ bottom: 14 });
+
+      Row() {
+        ForEach(this.periodModes, (option: PeriodModeOption) => {
+          this.periodModeButton(option);
+        }, (option: PeriodModeOption) => option.value)
+      }
+      .width('100%')
+      .padding(4)
+      .backgroundColor(AppTheme.colors.cardBackground)
+      .borderRadius(21)
+      .border({ width: 1, color: AppTheme.colors.cardBorder })
+      .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 3 })
+      .margin({ bottom: 14 });
+
+      Row() {
+        Text('‹')
+          .fontSize(24)
+          .fontColor(AppTheme.colors.secondaryText)
+          .onClick(() => this.changePeriod(-1));
+        Text(this.getPeriodTitle())
+          .fontSize(17)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.titleText);
+        Text('›')
+          .fontSize(24)
+          .fontColor(AppTheme.colors.secondaryText)
+          .onClick(() => this.changePeriod(1));
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.SpaceBetween)
+      .alignItems(VerticalAlign.Center)
+      .padding({ left: 10, right: 10 })
+      .margin({ bottom: 14 });
+
+      Row() {
+        this.summaryItem('支出', this.getTypeAmount(RecordType.Expense), AppTheme.colors.expenseOrange);
+        this.summaryItem('收入', this.getTypeAmount(RecordType.Income), AppTheme.colors.incomeGreen);
+        this.summaryItem('结余', this.getBalanceAmount(), AppTheme.colors.titleText);
+      }
+      .width('100%')
+      .padding(18)
+      .borderRadius(AppTheme.radius.card)
+      .linearGradient({
+        angle: 135,
+        colors: [[AppTheme.colors.lightOrangeBackground, 0.0], [AppTheme.colors.lightCardBackground, 1.0]]
+      })
+      .border({ width: 1, color: AppTheme.colors.cardBorder })
+      .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+      .margin({ bottom: 16 });
+
+      Row() {
+        this.typeButton(RecordType.Expense);
+        this.typeButton(RecordType.Income);
+      }
+      .width('100%')
+      .padding(4)
+      .backgroundColor(AppTheme.colors.cardBackground)
+      .borderRadius(21)
+      .border({ width: 1, color: AppTheme.colors.cardBorder })
+      .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 3 })
+      .margin({ bottom: 16 });
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Center)
+  }
+
+  // statisticsCategoryCard 渲染统计页分类统计区域。
+  @Builder
+  statisticsCategoryCard() {
+    Column() {
+      Text(this.selectedType === RecordType.Expense ? '支出分类排行' : '收入分类排行')
+        .fontSize(18)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(AppTheme.colors.titleText)
+        .width('100%')
+        .margin({ bottom: 8 });
+      if (this.getCategoryRanking().length > 0) {
+        ForEach(this.getCategoryRanking(), (item: StatisticItem, index: number) => {
+          this.categoryRankRow(item, index);
+          if (index < this.getCategoryRanking().length - 1) {
+            Divider().height(1).color(AppTheme.colors.divider);
+          }
+        }, (item: StatisticItem) => item.name)
+      } else {
+        this.emptyStatistics();
+      }
+    }
+    .width('100%')
+    .padding(16)
+    .backgroundColor(AppTheme.colors.cardBackground)
+    .borderRadius(AppTheme.radius.card)
+    .border({ width: 1, color: AppTheme.colors.cardBorder })
+    .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+    .margin({ bottom: 16 });
+  }
+
+  // statisticsTrendCard 渲染统计页收支趋势区域。
+  @Builder
+  statisticsTrendCard() {
+    Column() {
+      Row() {
+        Text('收支趋势')
+          .fontSize(18)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.titleText)
+          .layoutWeight(1);
+        this.trendLegend('支出', AppTheme.colors.expenseOrange);
+        this.trendLegend('收入', AppTheme.colors.incomeGreen);
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+      .margin({ bottom: 12 });
+      if (this.hasTrendData()) {
+        Row() {
+          ForEach(this.getTrendItems(), (item: TrendCompareItem) => {
+            this.trendBar(item);
+          }, (item: TrendCompareItem) => item.label)
+        }
+        .width('100%')
+        .height(152)
+        .alignItems(VerticalAlign.Bottom);
+      } else {
+        this.emptyStatistics();
+      }
+    }
+    .width('100%')
+    .padding(16)
+    .backgroundColor(AppTheme.colors.cardBackground)
+    .borderRadius(AppTheme.radius.card)
+    .border({ width: 1, color: AppTheme.colors.cardBorder })
+    .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+    .margin({ bottom: 16 });
+  }
+
+  // statisticsAccountCard 渲染统计页账户统计区域。
+  @Builder
+  statisticsAccountCard() {
+    Column() {
+      Text(this.selectedType === RecordType.Expense ? '支出账户占比' : '收入账户占比')
+        .fontSize(18)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(AppTheme.colors.titleText)
+        .width('100%')
+        .margin({ bottom: 8 });
+      if (this.getAccountStatistics().length > 0) {
+        ForEach(this.getAccountStatistics(), (item: AccountStatisticItem, index: number) => {
+          this.accountStatisticRow(item);
+          if (index < this.getAccountStatistics().length - 1) {
+            Divider().height(1).color(AppTheme.colors.divider);
+          }
+        }, (item: AccountStatisticItem) => item.accountId)
+      } else {
+        this.emptyStatistics();
+      }
+    }
+    .width('100%')
+    .padding(16)
+    .backgroundColor(AppTheme.colors.cardBackground)
+    .borderRadius(AppTheme.radius.card)
+    .border({ width: 1, color: AppTheme.colors.cardBorder })
+    .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 });
+  }
+
   // build 组合统计页面内容。
   build() {
     Scroll() {
       Column() {
-        Row() {
-          Text('统计')
-            .fontSize(26)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(AppTheme.colors.titleText);
-          Text('回到本期')
-            .fontSize(12)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(AppTheme.colors.primaryOrange)
-            .textAlign(TextAlign.Center)
-            .height(36)
-            .padding({ left: 12, right: 12 })
-            .borderRadius(18)
-            .backgroundColor(AppTheme.colors.lightOrangeBackground)
-            .onClick(() => this.selectCurrentPeriod());
-        }
-        .width('100%')
-        .justifyContent(FlexAlign.SpaceBetween)
-        .alignItems(VerticalAlign.Center)
-        .margin({ bottom: 14 });
-
-        Row() {
-          ForEach(this.periodModes, (option: PeriodModeOption) => {
-            this.periodModeButton(option);
-          }, (option: PeriodModeOption) => option.value)
-        }
-        .width('100%')
-        .padding(4)
-        .backgroundColor(AppTheme.colors.cardBackground)
-        .borderRadius(21)
-        .border({ width: 1, color: AppTheme.colors.cardBorder })
-        .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 3 })
-        .margin({ bottom: 14 });
-
-        Row() {
-          Text('‹')
-            .fontSize(24)
-            .fontColor(AppTheme.colors.secondaryText)
-            .onClick(() => this.changePeriod(-1));
-          Text(this.getPeriodTitle())
-            .fontSize(17)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(AppTheme.colors.titleText);
-          Text('›')
-            .fontSize(24)
-            .fontColor(AppTheme.colors.secondaryText)
-            .onClick(() => this.changePeriod(1));
-        }
-        .width('100%')
-        .justifyContent(FlexAlign.SpaceBetween)
-        .alignItems(VerticalAlign.Center)
-        .padding({ left: 10, right: 10 })
-        .margin({ bottom: 14 });
-
-        Row() {
-          this.summaryItem('支出', this.getTypeAmount(RecordType.Expense), AppTheme.colors.expenseOrange);
-          this.summaryItem('收入', this.getTypeAmount(RecordType.Income), AppTheme.colors.incomeGreen);
-          this.summaryItem('结余', this.getBalanceAmount(), AppTheme.colors.titleText);
-        }
-        .width('100%')
-        .padding(18)
-        .borderRadius(AppTheme.radius.card)
-        .linearGradient({
-          angle: 135,
-          colors: [[AppTheme.colors.lightOrangeBackground, 0.0], [AppTheme.colors.lightCardBackground, 1.0]]
-        })
-        .border({ width: 1, color: AppTheme.colors.cardBorder })
-        .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
-        .margin({ bottom: 16 });
-
-        Row() {
-          this.typeButton(RecordType.Expense);
-          this.typeButton(RecordType.Income);
-        }
-        .width('100%')
-        .padding(4)
-        .backgroundColor(AppTheme.colors.cardBackground)
-        .borderRadius(21)
-        .border({ width: 1, color: AppTheme.colors.cardBorder })
-        .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 3 })
-        .margin({ bottom: 16 });
-
-        Column() {
-          Text(this.selectedType === RecordType.Expense ? '支出分类排行' : '收入分类排行')
-            .fontSize(18)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(AppTheme.colors.titleText)
-            .width('100%')
-            .margin({ bottom: 8 });
-          if (this.getCategoryRanking().length > 0) {
-            ForEach(this.getCategoryRanking(), (item: StatisticItem, index: number) => {
-              this.categoryRankRow(item, index);
-              if (index < this.getCategoryRanking().length - 1) {
-                Divider().height(1).color(AppTheme.colors.divider);
-              }
-            }, (item: StatisticItem) => item.name)
-          } else {
-            this.emptyStatistics();
+        ForEach(this.statisticsCardLayoutItems, (item: PageCardLayoutItem) => {
+          if (item.visible) {
+            this.statisticsLayoutCard(item);
           }
-        }
-        .width('100%')
-        .padding(16)
-        .backgroundColor(AppTheme.colors.cardBackground)
-        .borderRadius(AppTheme.radius.card)
-        .border({ width: 1, color: AppTheme.colors.cardBorder })
-        .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
-        .margin({ bottom: 16 });
-
-        Column() {
-          Row() {
-            Text('收支趋势')
-              .fontSize(18)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(AppTheme.colors.titleText)
-              .layoutWeight(1);
-            this.trendLegend('支出', AppTheme.colors.expenseOrange);
-            this.trendLegend('收入', AppTheme.colors.incomeGreen);
-          }
-          .width('100%')
-          .alignItems(VerticalAlign.Center)
-          .margin({ bottom: 12 });
-          if (this.hasTrendData()) {
-            Row() {
-              ForEach(this.getTrendItems(), (item: TrendCompareItem) => {
-                this.trendBar(item);
-              }, (item: TrendCompareItem) => item.label)
-            }
-            .width('100%')
-            .height(152)
-            .alignItems(VerticalAlign.Bottom);
-          } else {
-            this.emptyStatistics();
-          }
-        }
-        .width('100%')
-        .padding(16)
-        .backgroundColor(AppTheme.colors.cardBackground)
-        .borderRadius(AppTheme.radius.card)
-        .border({ width: 1, color: AppTheme.colors.cardBorder })
-        .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
-        .margin({ bottom: 16 });
-
-        Column() {
-          Text(this.selectedType === RecordType.Expense ? '支出账户占比' : '收入账户占比')
-            .fontSize(18)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(AppTheme.colors.titleText)
-            .width('100%')
-            .margin({ bottom: 8 });
-          if (this.getAccountStatistics().length > 0) {
-            ForEach(this.getAccountStatistics(), (item: AccountStatisticItem, index: number) => {
-              this.accountStatisticRow(item);
-              if (index < this.getAccountStatistics().length - 1) {
-                Divider().height(1).color(AppTheme.colors.divider);
-              }
-            }, (item: AccountStatisticItem) => item.accountId)
-          } else {
-            this.emptyStatistics();
-          }
-        }
-        .width('100%')
-        .padding(16)
-        .backgroundColor(AppTheme.colors.cardBackground)
-        .borderRadius(AppTheme.radius.card)
-        .border({ width: 1, color: AppTheme.colors.cardBorder })
-        .shadow({ radius: 12, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 });
+        }, (item: PageCardLayoutItem) => item.cardKey)
       }
       .width('100%')
       .padding({ left: 18, right: 18, top: 18, bottom: 118 })
