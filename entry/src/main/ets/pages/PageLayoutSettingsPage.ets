@@ -21,6 +21,7 @@ struct PageLayoutSettingsPage {
   @State layoutMode: string = 'flow';
   @State dragSourceIndex: number = -1;
   @State dragTargetIndex: number = -1;
+  @State layoutRenderVersion: number = 0;
   private pageOptions: LayoutPageOption[] = [
     { pageKey: 'home', title: '首页' },
     { pageKey: 'bills', title: '账单' },
@@ -43,13 +44,11 @@ struct PageLayoutSettingsPage {
     this.clearDragSort();
     PageCardLayoutService.loadPageLayout(PageUi.getAbilityContext(this.getUIContext()), this.currentPageKey)
       .then((config: PageCardLayoutConfig) => {
-        this.layoutItems = config.cards;
-        this.layoutMode = config.layoutMode === 'free' ? 'free' : 'flow';
+        this.refreshLayoutState(config);
       })
       .catch(() => {
         let defaultConfig = PageCardLayoutService.getDefaultLayout(this.currentPageKey);
-        this.layoutItems = defaultConfig.cards;
-        this.layoutMode = 'flow';
+        this.refreshLayoutState(defaultConfig);
         PageUi.showToast(this.getUIContext(), '页面布局加载失败');
       });
   }
@@ -104,17 +103,30 @@ struct PageLayoutSettingsPage {
     if (!PageCardLayoutService.isCustomCardKey(item.cardKey) || this.currentPageKey !== 'home') {
       return;
     }
+    let nextItems: PageCardLayoutItem[] = [];
+    this.layoutItems.forEach((layoutItem: PageCardLayoutItem) => {
+      if (layoutItem.cardKey !== item.cardKey) {
+        nextItems.push(this.copyLayoutItem(layoutItem));
+      }
+    });
+    this.refreshLayoutState({
+      pageKey: this.currentPageKey,
+      cards: this.reorderItems(nextItems),
+      layoutMode: this.layoutMode,
+      updatedAt: new Date().toISOString()
+    });
+    this.notifyPageLayoutChanged();
     let context = PageUi.getAbilityContext(this.getUIContext());
     CustomCardService.deleteCustomCard(context, item.cardKey)
       .then(() => PageCardLayoutService.removeCardFromPageLayout(context, 'home', item.cardKey))
       .then((config: PageCardLayoutConfig) => {
-        this.layoutItems = config.cards;
-        this.layoutMode = config.layoutMode;
+        this.refreshLayoutState(config);
         this.notifyPageLayoutChanged();
         PageUi.showToast(this.getUIContext(), '已删除自定义卡片');
       })
       .catch(() => {
         PageUi.showToast(this.getUIContext(), '删除自定义卡片失败');
+        this.loadLayout();
       });
   }
 
@@ -123,23 +135,34 @@ struct PageLayoutSettingsPage {
     if (this.layoutMode === mode) {
       return;
     }
+    this.refreshLayoutState({
+      pageKey: this.currentPageKey,
+      cards: this.copyLayoutItems(),
+      layoutMode: mode,
+      updatedAt: new Date().toISOString()
+    });
+    this.notifyPageLayoutChanged();
     if (mode === 'free') {
       PageCardLayoutService.applyFreeLayoutMode(PageUi.getAbilityContext(this.getUIContext()), this.currentPageKey)
         .then((config: PageCardLayoutConfig) => {
-          this.layoutItems = config.cards;
-          this.layoutMode = config.layoutMode;
+          this.refreshLayoutState(config);
           this.notifyPageLayoutChanged();
         })
-        .catch(() => PageUi.showToast(this.getUIContext(), '切换自由布局失败'));
+        .catch(() => {
+          PageUi.showToast(this.getUIContext(), '切换自由布局失败');
+          this.loadLayout();
+        });
       return;
     }
     PageCardLayoutService.applyFlowLayoutMode(PageUi.getAbilityContext(this.getUIContext()), this.currentPageKey)
       .then((config: PageCardLayoutConfig) => {
-        this.layoutItems = config.cards;
-        this.layoutMode = config.layoutMode;
+        this.refreshLayoutState(config);
         this.notifyPageLayoutChanged();
       })
-      .catch(() => PageUi.showToast(this.getUIContext(), '切换列表布局失败'));
+      .catch(() => {
+        PageUi.showToast(this.getUIContext(), '切换列表布局失败');
+        this.loadLayout();
+      });
   }
 
   // moveCard 上移或下移指定卡片并立即保存。
@@ -187,7 +210,6 @@ struct PageLayoutSettingsPage {
     items.splice(sourceIndex, 1);
     items.splice(targetIndex, 0, currentItem);
     let sortedItems = this.reorderItems(items);
-    this.layoutItems = sortedItems;
     this.clearDragSort();
     this.saveLayout(sortedItems);
   }
@@ -206,49 +228,105 @@ struct PageLayoutSettingsPage {
   // resetLayout 恢复当前页面默认布局。
   resetLayout(): void {
     this.clearDragSort();
+    let defaultConfig = PageCardLayoutService.getDefaultLayout(this.currentPageKey);
+    this.refreshLayoutState(defaultConfig);
+    this.notifyPageLayoutChanged();
     PageCardLayoutService.resetPageLayout(PageUi.getAbilityContext(this.getUIContext()), this.currentPageKey)
       .then((config: PageCardLayoutConfig) => {
-        this.layoutItems = config.cards;
-        this.layoutMode = config.layoutMode;
+        this.refreshLayoutState(config);
         this.notifyPageLayoutChanged();
         PageUi.showToast(this.getUIContext(), '已恢复默认布局');
       })
       .catch(() => {
         PageUi.showToast(this.getUIContext(), '恢复默认布局失败');
+        this.loadLayout();
       });
   }
 
   // resetFreeLayout 恢复当前页面默认自由布局坐标。
   resetFreeLayout(): void {
     this.clearDragSort();
+    this.refreshLayoutState(this.buildOptimisticFreeResetConfig());
+    this.notifyPageLayoutChanged();
     PageCardLayoutService.resetFreeLayout(PageUi.getAbilityContext(this.getUIContext()), this.currentPageKey)
       .then((config: PageCardLayoutConfig) => {
-        this.layoutItems = config.cards;
-        this.layoutMode = config.layoutMode;
+        this.refreshLayoutState(config);
         this.notifyPageLayoutChanged();
         PageUi.showToast(this.getUIContext(), '已恢复默认自由布局');
       })
       .catch(() => {
         PageUi.showToast(this.getUIContext(), '恢复默认自由布局失败');
+        this.loadLayout();
       });
   }
 
   // saveLayout 保存当前页面布局并通知页面刷新。
   saveLayout(items: PageCardLayoutItem[]): void {
-    let config: PageCardLayoutConfig = {
+    let nextConfig: PageCardLayoutConfig = {
       pageKey: this.currentPageKey,
       cards: this.reorderItems(items),
       layoutMode: this.layoutMode,
       updatedAt: new Date().toISOString()
     };
-    PageCardLayoutService.savePageLayout(PageUi.getAbilityContext(this.getUIContext()), config)
-      .then(() => {
-        this.layoutItems = config.cards;
+    this.refreshLayoutState(nextConfig);
+    this.notifyPageLayoutChanged();
+    PageCardLayoutService.savePageLayout(PageUi.getAbilityContext(this.getUIContext()), nextConfig)
+      .then((config: PageCardLayoutConfig) => {
+        this.refreshLayoutState(config);
         this.notifyPageLayoutChanged();
       })
       .catch(() => {
         PageUi.showToast(this.getUIContext(), '页面布局保存失败');
+        this.loadLayout();
       });
+  }
+
+  // refreshLayoutState 强制替换布局状态，确保设置页控件立即重建。
+  refreshLayoutState(config: PageCardLayoutConfig): void {
+    let nextItems: PageCardLayoutItem[] = [];
+    config.cards.forEach((item: PageCardLayoutItem) => {
+      nextItems.push(this.copyLayoutItem(item));
+    });
+    this.layoutItems = [];
+    this.layoutItems = nextItems;
+    this.layoutMode = config.layoutMode === 'free' ? 'free' : 'flow';
+    this.layoutRenderVersion = this.layoutRenderVersion + 1;
+  }
+
+  // buildOptimisticFreeResetConfig 生成恢复默认自由布局时的本地预览配置，保证按钮点击后立即刷新。
+  buildOptimisticFreeResetConfig(): PageCardLayoutConfig {
+    let defaultConfig = PageCardLayoutService.getDefaultFreeLayout(this.currentPageKey);
+    let cards: PageCardLayoutItem[] = [];
+    defaultConfig.cards.forEach((defaultItem: PageCardLayoutItem) => {
+      let nextItem = this.copyLayoutItem(defaultItem);
+      this.layoutItems.forEach((item: PageCardLayoutItem) => {
+        if (item.cardKey === defaultItem.cardKey) {
+          nextItem.visible = item.visible;
+          nextItem.order = item.order;
+          nextItem.size = item.size;
+        }
+      });
+      cards.push(nextItem);
+    });
+    if (this.currentPageKey === 'home') {
+      this.layoutItems.forEach((item: PageCardLayoutItem) => {
+        if (PageCardLayoutService.isCustomCardKey(item.cardKey)) {
+          cards.push(this.copyLayoutItem(item));
+        }
+      });
+    }
+    return {
+      pageKey: this.currentPageKey,
+      cards: this.reorderItems(cards),
+      layoutMode: 'free',
+      updatedAt: new Date().toISOString()
+    };
+  }
+
+  // getLayoutItemKey 生成包含布局状态的渲染键，避免 ArkUI 复用旧按钮选中态。
+  getLayoutItemKey(item: PageCardLayoutItem): string {
+    return item.cardKey + '_' + item.visible.toString() + '_' + item.size + '_' + item.order.toString() + '_' +
+      item.x.toString() + '_' + item.y.toString() + '_' + item.w.toString() + '_' + item.h.toString();
   }
 
   // notifyPageLayoutChanged 通知相关页面重新读取卡片布局。
@@ -846,7 +924,7 @@ struct PageLayoutSettingsPage {
               if (index < this.layoutItems.length - 1) {
                 Divider().height(1).color(AppTheme.colors.divider);
               }
-            }, (item: PageCardLayoutItem) => item.cardKey)
+            }, (item: PageCardLayoutItem) => this.getLayoutItemKey(item))
           }
           .width('100%')
           .padding({ left: 16, right: 16, top: 16, bottom: 8 })
@@ -884,7 +962,7 @@ struct PageLayoutSettingsPage {
                 if (item.visible) {
                   this.freePreviewCard(item, index);
                 }
-              }, (item: PageCardLayoutItem) => item.cardKey)
+              }, (item: PageCardLayoutItem) => this.getLayoutItemKey(item))
             }
             .width('100%')
             .height(this.getFreeCanvasHeight())
@@ -907,7 +985,7 @@ struct PageLayoutSettingsPage {
               if (index < this.layoutItems.length - 1) {
                 Divider().height(1).color(AppTheme.colors.divider);
               }
-            }, (item: PageCardLayoutItem) => item.cardKey)
+            }, (item: PageCardLayoutItem) => this.getLayoutItemKey(item))
           }
           .width('100%')
           .padding({ left: 16, right: 16, top: 16, bottom: 8 })
@@ -947,5 +1025,6 @@ struct PageLayoutSettingsPage {
     .width('100%')
     .height('100%')
     .backgroundColor(AppTheme.colors.appBackground)
+    .id('page_layout_' + this.currentPageKey + '_' + this.layoutMode + '_' + this.layoutRenderVersion.toString())
   }
 }

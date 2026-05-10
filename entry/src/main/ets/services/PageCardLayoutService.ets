@@ -22,12 +22,13 @@ export class PageCardLayoutService {
     return PageCardLayoutService.getDefaultLayout(pageKey);
   }
 
-  // savePageLayout 保存指定页面布局。
-  static async savePageLayout(context: common.Context, config: PageCardLayoutConfig): Promise<void> {
+  // savePageLayout 保存指定页面布局，并返回归一化后的配置。
+  static async savePageLayout(context: common.Context, config: PageCardLayoutConfig): Promise<PageCardLayoutConfig> {
     let store = await preferences.getPreferences(context, PageCardLayoutService.storeName);
     let normalized = PageCardLayoutService.mergeWithDefaultLayout(config.pageKey, config);
     await store.put(PageCardLayoutService.getLayoutKey(config.pageKey), JSON.stringify(normalized));
     await store.flush();
+    return normalized;
   }
 
   // addCustomCardToHomeLayout 将自定义卡片添加到首页自由布局。
@@ -61,8 +62,7 @@ export class PageCardLayoutService {
       layoutMode: 'free',
       updatedAt: new Date().toISOString()
     };
-    await PageCardLayoutService.savePageLayout(context, config);
-    return PageCardLayoutService.loadPageLayout(context, 'home');
+    return PageCardLayoutService.savePageLayout(context, config);
   }
 
   // removeCardFromPageLayout 从指定页面布局中移除一张卡片。
@@ -80,8 +80,7 @@ export class PageCardLayoutService {
       layoutMode: currentConfig.layoutMode,
       updatedAt: new Date().toISOString()
     };
-    await PageCardLayoutService.savePageLayout(context, config);
-    return PageCardLayoutService.loadPageLayout(context, pageKey);
+    return PageCardLayoutService.savePageLayout(context, config);
   }
 
   // applyFreeLayoutMode 将指定页面切换为自由布局模式，并补齐自由布局坐标。
@@ -93,8 +92,7 @@ export class PageCardLayoutService {
       layoutMode: 'free',
       updatedAt: new Date().toISOString()
     };
-    await PageCardLayoutService.savePageLayout(context, config);
-    return PageCardLayoutService.mergeWithDefaultLayout(pageKey, config);
+    return PageCardLayoutService.savePageLayout(context, config);
   }
 
   // applyFlowLayoutMode 将指定页面切换为列表流式布局模式，保留自由布局坐标方便再次切换。
@@ -106,8 +104,7 @@ export class PageCardLayoutService {
       layoutMode: 'flow',
       updatedAt: new Date().toISOString()
     };
-    await PageCardLayoutService.savePageLayout(context, config);
-    return PageCardLayoutService.mergeWithDefaultLayout(pageKey, config);
+    return PageCardLayoutService.savePageLayout(context, config);
   }
 
   // resetFreeLayout 恢复指定页面的默认自由布局。
@@ -147,8 +144,7 @@ export class PageCardLayoutService {
       layoutMode: 'free',
       updatedAt: new Date().toISOString()
     };
-    await PageCardLayoutService.savePageLayout(context, config);
-    return PageCardLayoutService.mergeWithDefaultLayout(pageKey, config);
+    return PageCardLayoutService.savePageLayout(context, config);
   }
 
   // resetPageLayout 恢复指定页面默认布局。
@@ -160,8 +156,7 @@ export class PageCardLayoutService {
       layoutMode: 'flow',
       updatedAt: new Date().toISOString()
     };
-    await PageCardLayoutService.savePageLayout(context, config);
-    return config;
+    return PageCardLayoutService.savePageLayout(context, config);
   }
 
   // getDefaultLayout 返回指定页面的默认卡片布局。
