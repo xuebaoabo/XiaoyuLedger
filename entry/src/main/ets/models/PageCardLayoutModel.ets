@@ -20,6 +20,10 @@ export interface PageCardLayoutItem {
   w: number;
   // h 表示自由布局中卡片高度，单位 vp。
   h: number;
+  // groupId 表示卡片分组，同组卡片允许重叠。
+  groupId: string;
+  // zIndex 表示自由布局中的层级，值越大越靠上。
+  zIndex: number;
 }
 
 // PageCardLayoutConfig 描述一个页面的卡片布局配置。

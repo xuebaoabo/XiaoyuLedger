@@ -20,7 +20,7 @@ export struct HomePage {
   @Prop pageBackgroundImage: string = AppTheme.cutePinkTheme.pageBackgroundImage;
   @Prop cardBackgroundImage: string = AppTheme.cutePinkTheme.cardBackgroundImage;
   @State homeCardLayoutItems: PageCardLayoutItem[] = [];
-  @State homeCardLayoutMode: string = 'flow';
+  @State homeCardLayoutMode: string = 'free';
   @State customCards: CustomCardDefinition[] = [];
   // themeRefreshVersion 用于主题切换后刷新首页样式，不影响首页真实账单数据。
   @StorageLink('xiaoyu_theme_refresh_version') themeRefreshVersion: number = 0;
@@ -48,12 +48,12 @@ export struct HomePage {
     PageCardLayoutService.loadPageLayout(PageUi.getAbilityContext(this.getUIContext()), 'home')
       .then((config: PageCardLayoutConfig) => {
         this.homeCardLayoutItems = config.cards;
-        this.homeCardLayoutMode = config.layoutMode === 'free' ? 'free' : 'flow';
+        this.homeCardLayoutMode = 'free';
       })
       .catch(() => {
-        let defaultConfig = PageCardLayoutService.getDefaultLayout('home');
+        let defaultConfig = PageCardLayoutService.getDefaultFreeLayout('home');
         this.homeCardLayoutItems = defaultConfig.cards;
-        this.homeCardLayoutMode = 'flow';
+        this.homeCardLayoutMode = 'free';
       });
   }
 
@@ -344,7 +344,8 @@ export struct HomePage {
     .width(item.w.toString() + '%')
     .height(item.h)
     .clip(true)
-    .position({ x: item.x.toString() + '%', y: item.y });
+    .position({ x: item.x.toString() + '%', y: item.y })
+    .zIndex(item.zIndex);
   }
 
   // customHomeCard 渲染首页流式布局中的自定义静态卡片。

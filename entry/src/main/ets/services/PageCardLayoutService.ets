@@ -49,6 +49,8 @@ export class PageCardLayoutService {
       if (item.cardKey === card.cardKey) {
         item.title = card.title;
         item.visible = true;
+        item.groupId = '';
+        item.zIndex = item.order;
         exists = true;
       }
     });
@@ -101,7 +103,7 @@ export class PageCardLayoutService {
     let config: PageCardLayoutConfig = {
       pageKey: pageKey,
       cards: currentConfig.cards,
-      layoutMode: 'flow',
+      layoutMode: 'free',
       updatedAt: new Date().toISOString()
     };
     return PageCardLayoutService.savePageLayout(context, config);
@@ -127,7 +129,9 @@ export class PageCardLayoutService {
           x: defaultItem.x,
           y: defaultItem.y,
           w: defaultItem.w,
-          h: defaultItem.h
+          h: defaultItem.h,
+          groupId: '',
+          zIndex: currentItem.zIndex
         }));
       }
     });
@@ -153,7 +157,7 @@ export class PageCardLayoutService {
     let config: PageCardLayoutConfig = {
       pageKey: defaultConfig.pageKey,
       cards: defaultConfig.cards,
-      layoutMode: 'flow',
+      layoutMode: 'free',
       updatedAt: new Date().toISOString()
     };
     return PageCardLayoutService.savePageLayout(context, config);
@@ -164,7 +168,7 @@ export class PageCardLayoutService {
     if (pageKey === 'home') {
       return {
         pageKey: pageKey,
-        layoutMode: 'flow',
+        layoutMode: 'free',
         cards: [
           PageCardLayoutService.createDefaultItem(pageKey, 'home_summary', '本月收支', true, 1, 'large', 0, 0, 100, 180),
           PageCardLayoutService.createDefaultItem(pageKey, 'home_net_asset', '净资产概览', true, 2, 'normal', 0, 196, 100, 220),
@@ -176,7 +180,7 @@ export class PageCardLayoutService {
     if (pageKey === 'bills') {
       return {
         pageKey: pageKey,
-        layoutMode: 'flow',
+        layoutMode: 'free',
         cards: [
           PageCardLayoutService.createDefaultItem(pageKey, 'bills_filter', '筛选区域', true, 1, 'normal', 0, 0, 100, 170),
           PageCardLayoutService.createDefaultItem(pageKey, 'bills_summary', '账单汇总', true, 2, 'large', 0, 186, 100, 110),
@@ -188,7 +192,7 @@ export class PageCardLayoutService {
     if (pageKey === 'statistics') {
       return {
         pageKey: pageKey,
-        layoutMode: 'flow',
+        layoutMode: 'free',
         cards: [
           PageCardLayoutService.createDefaultItem(pageKey, 'statistics_overview', '统计概览', true, 1, 'large', 0, 0, 100, 210),
           PageCardLayoutService.createDefaultItem(pageKey, 'statistics_trend', '收支趋势', true, 2, 'normal', 0, 226, 100, 220),
@@ -201,7 +205,7 @@ export class PageCardLayoutService {
     if (pageKey === 'profile') {
       return {
         pageKey: pageKey,
-        layoutMode: 'flow',
+        layoutMode: 'free',
         cards: [
           PageCardLayoutService.createDefaultItem(pageKey, 'profile_user', '用户信息', true, 1, 'normal', 0, 0, 100, 110),
           PageCardLayoutService.createDefaultItem(pageKey, 'profile_assets', '资产管理', true, 2, 'normal', 0, 126, 100, 130),
@@ -215,7 +219,7 @@ export class PageCardLayoutService {
     return {
       pageKey: pageKey,
       cards: [],
-      layoutMode: 'flow',
+      layoutMode: 'free',
       updatedAt: ''
     };
   }
@@ -239,7 +243,7 @@ export class PageCardLayoutService {
   // mergeWithDefaultLayout 合并本地布局和默认布局，补齐新增卡片并忽略未知卡片。
   private static mergeWithDefaultLayout(pageKey: string, config: PageCardLayoutConfig): PageCardLayoutConfig {
     let defaultConfig = PageCardLayoutService.getDefaultLayout(pageKey);
-    let layoutMode = 'flow';
+    let layoutMode = 'free';
     let updatedAt = '';
     if (config !== undefined && config !== null) {
       layoutMode = PageCardLayoutService.normalizeLayoutMode(config.layoutMode);
@@ -301,7 +305,9 @@ export class PageCardLayoutService {
       x: PageCardLayoutService.normalizeX(item.x, width),
       y: PageCardLayoutService.normalizeY(item.y, 0),
       w: width,
-      h: PageCardLayoutService.normalizeHeight(item.h, 120)
+      h: PageCardLayoutService.normalizeHeight(item.h, 120),
+      groupId: PageCardLayoutService.normalizeGroupId(item.groupId),
+      zIndex: PageCardLayoutService.normalizeZIndex(item.zIndex, item.order)
     };
   }
 
@@ -329,7 +335,9 @@ export class PageCardLayoutService {
         x: PageCardLayoutService.normalizeX(item.x, width),
         y: PageCardLayoutService.normalizeY(item.y, 0),
         w: width,
-        h: PageCardLayoutService.normalizeHeight(item.h, 120)
+        h: PageCardLayoutService.normalizeHeight(item.h, 120),
+        groupId: PageCardLayoutService.normalizeGroupId(item.groupId),
+        zIndex: PageCardLayoutService.normalizeZIndex(item.zIndex, item.order > 0 ? item.order : index + 1)
       });
     });
     return result;
@@ -352,7 +360,10 @@ export class PageCardLayoutService {
       x: PageCardLayoutService.normalizeX(savedItem.x, width, defaultItem.x),
       y: PageCardLayoutService.normalizeY(savedItem.y, defaultItem.y),
       w: width,
-      h: PageCardLayoutService.normalizeHeight(savedItem.h, defaultItem.h)
+      h: PageCardLayoutService.normalizeHeight(savedItem.h, defaultItem.h),
+      groupId: PageCardLayoutService.normalizeGroupId(savedItem.groupId),
+      zIndex: PageCardLayoutService.normalizeZIndex(savedItem.zIndex,
+        PageCardLayoutService.normalizeOrder(savedItem.order, defaultItem.order))
     };
   }
 
@@ -369,7 +380,10 @@ export class PageCardLayoutService {
       x: PageCardLayoutService.normalizeX(item.x, width, 0),
       y: PageCardLayoutService.normalizeY(item.y, 0),
       w: width,
-      h: PageCardLayoutService.normalizeHeight(item.h, 140)
+      h: PageCardLayoutService.normalizeHeight(item.h, 140),
+      groupId: PageCardLayoutService.normalizeGroupId(item.groupId),
+      zIndex: PageCardLayoutService.normalizeZIndex(item.zIndex,
+        PageCardLayoutService.normalizeOrder(item.order, defaultOrder))
     };
   }
 
@@ -386,16 +400,34 @@ export class PageCardLayoutService {
       x: x,
       y: y,
       w: w,
-      h: h
+      h: h,
+      groupId: '',
+      zIndex: order
     };
   }
 
-  // normalizeLayoutMode 校验页面布局模式，旧配置默认回退列表模式。
+  // normalizeLayoutMode 校验页面布局模式，旧配置统一回退自由布局。
   private static normalizeLayoutMode(layoutMode: string): string {
     if (layoutMode === 'free') {
       return 'free';
     }
-    return 'flow';
+    return 'free';
+  }
+
+  // normalizeGroupId 校验卡片分组标识，旧配置缺失时使用空分组。
+  private static normalizeGroupId(groupId: string): string {
+    if (typeof groupId === 'string') {
+      return groupId;
+    }
+    return '';
+  }
+
+  // normalizeZIndex 校验卡片层级，旧配置缺失时使用默认层级。
+  private static normalizeZIndex(zIndex: number, defaultZIndex: number): number {
+    if (typeof zIndex !== 'number' || isNaN(zIndex) || zIndex < 1) {
+      return defaultZIndex;
+    }
+    return Math.floor(zIndex);
   }
 
   // isCustomCardKey 判断是否为自定义卡片标识。

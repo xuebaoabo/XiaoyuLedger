@@ -40,7 +40,7 @@ export struct StatisticsPage {
   // themeRefreshVersion 用于主题切换后刷新统计页面样式，不影响统计计算逻辑。
   @StorageLink('xiaoyu_theme_refresh_version') themeRefreshVersion: number = 0;
   @State statisticsCardLayoutItems: PageCardLayoutItem[] = [];
-  @State statisticsCardLayoutMode: string = 'flow';
+  @State statisticsCardLayoutMode: string = 'free';
   // cardLayoutRefreshVersion 用于布局设置页保存后刷新统计页卡片顺序和显隐。
   @StorageLink('xiaoyu_card_layout_refresh_version') @Watch('handleCardLayoutRefresh')
   cardLayoutRefreshVersion: number = 0;
@@ -68,12 +68,12 @@ export struct StatisticsPage {
     PageCardLayoutService.loadPageLayout(PageUi.getAbilityContext(this.getUIContext()), 'statistics')
       .then((config: PageCardLayoutConfig) => {
         this.statisticsCardLayoutItems = config.cards;
-        this.statisticsCardLayoutMode = config.layoutMode === 'free' ? 'free' : 'flow';
+        this.statisticsCardLayoutMode = 'free';
       })
       .catch(() => {
-        let defaultConfig = PageCardLayoutService.getDefaultLayout('statistics');
+        let defaultConfig = PageCardLayoutService.getDefaultFreeLayout('statistics');
         this.statisticsCardLayoutItems = defaultConfig.cards;
-        this.statisticsCardLayoutMode = 'flow';
+        this.statisticsCardLayoutMode = 'free';
       });
   }
 
@@ -528,7 +528,8 @@ export struct StatisticsPage {
     .width(item.w.toString() + '%')
     .height(item.h)
     .clip(true)
-    .position({ x: item.x.toString() + '%', y: item.y });
+    .position({ x: item.x.toString() + '%', y: item.y })
+    .zIndex(item.zIndex);
   }
 
   // statisticsOverviewCard 渲染统计页周期、类型和汇总区域。

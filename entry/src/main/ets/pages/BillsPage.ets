@@ -19,7 +19,7 @@ export struct BillsPage {
   // themeRefreshVersion 用于主题切换后刷新账单页面样式，不影响账单筛选和编辑逻辑。
   @StorageLink('xiaoyu_theme_refresh_version') themeRefreshVersion: number = 0;
   @State billsCardLayoutItems: PageCardLayoutItem[] = [];
-  @State billsCardLayoutMode: string = 'flow';
+  @State billsCardLayoutMode: string = 'free';
   // cardLayoutRefreshVersion 用于布局设置页保存后刷新账单页卡片顺序和显隐。
   @StorageLink('xiaoyu_card_layout_refresh_version') @Watch('handleCardLayoutRefresh')
   cardLayoutRefreshVersion: number = 0;
@@ -69,12 +69,12 @@ export struct BillsPage {
     PageCardLayoutService.loadPageLayout(PageUi.getAbilityContext(this.getUIContext()), 'bills')
       .then((config: PageCardLayoutConfig) => {
         this.billsCardLayoutItems = config.cards;
-        this.billsCardLayoutMode = config.layoutMode === 'free' ? 'free' : 'flow';
+        this.billsCardLayoutMode = 'free';
       })
       .catch(() => {
-        let defaultConfig = PageCardLayoutService.getDefaultLayout('bills');
+        let defaultConfig = PageCardLayoutService.getDefaultFreeLayout('bills');
         this.billsCardLayoutItems = defaultConfig.cards;
-        this.billsCardLayoutMode = 'flow';
+        this.billsCardLayoutMode = 'free';
       });
   }
 
@@ -1603,7 +1603,8 @@ export struct BillsPage {
     .width(item.w.toString() + '%')
     .height(item.h)
     .clip(true)
-    .position({ x: item.x.toString() + '%', y: item.y });
+    .position({ x: item.x.toString() + '%', y: item.y })
+    .zIndex(item.zIndex);
   }
 
   // billsFilterCard 渲染账单页筛选和月份区域。

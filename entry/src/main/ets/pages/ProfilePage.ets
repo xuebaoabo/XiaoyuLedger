@@ -15,7 +15,7 @@ export struct ProfilePage {
   // themeRefreshVersion 用于主题切换后刷新我的页面样式，不影响账号和设置逻辑。
   @StorageLink('xiaoyu_theme_refresh_version') themeRefreshVersion: number = 0;
   @State profileCardLayoutItems: PageCardLayoutItem[] = [];
-  @State profileCardLayoutMode: string = 'flow';
+  @State profileCardLayoutMode: string = 'free';
   // cardLayoutRefreshVersion 用于布局设置页保存后刷新我的页卡片顺序和显隐。
   @StorageLink('xiaoyu_card_layout_refresh_version') @Watch('handleCardLayoutRefresh')
   cardLayoutRefreshVersion: number = 0;
@@ -42,12 +42,12 @@ export struct ProfilePage {
     PageCardLayoutService.loadPageLayout(PageUi.getAbilityContext(this.getUIContext()), 'profile')
       .then((config: PageCardLayoutConfig) => {
         this.profileCardLayoutItems = config.cards;
-        this.profileCardLayoutMode = config.layoutMode === 'free' ? 'free' : 'flow';
+        this.profileCardLayoutMode = 'free';
       })
       .catch(() => {
-        let defaultConfig = PageCardLayoutService.getDefaultLayout('profile');
+        let defaultConfig = PageCardLayoutService.getDefaultFreeLayout('profile');
         this.profileCardLayoutItems = defaultConfig.cards;
-        this.profileCardLayoutMode = 'flow';
+        this.profileCardLayoutMode = 'free';
       });
   }
 
@@ -255,7 +255,8 @@ export struct ProfilePage {
     .width(item.w.toString() + '%')
     .height(item.h)
     .clip(true)
-    .position({ x: item.x.toString() + '%', y: item.y });
+    .position({ x: item.x.toString() + '%', y: item.y })
+    .zIndex(item.zIndex);
   }
 
   // profileUserCard 渲染我的页用户信息区域。

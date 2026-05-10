@@ -12,16 +12,36 @@ interface LayoutPageOption {
   title: string;
 }
 
+// LayoutCollisionResult 描述拖拽结束后的碰撞处理结果。
+interface LayoutCollisionResult {
+  // cards 保存处理后的卡片布局列表。
+  cards: PageCardLayoutItem[];
+  // blocked 标识本次拖拽是否因碰撞被回退。
+  blocked: boolean;
+  // grouped 标识本次拖拽是否加入卡片组。
+  grouped: boolean;
+}
+
 // PageLayoutSettingsPage 提供页面卡片显示和顺序设置。
 @Entry
 @Component
 struct PageLayoutSettingsPage {
   @State layoutItems: PageCardLayoutItem[] = [];
   @State currentPageKey: string = 'home';
-  @State layoutMode: string = 'flow';
-  @State dragSourceIndex: number = -1;
-  @State dragTargetIndex: number = -1;
+  @State layoutMode: string = 'free';
   @State layoutRenderVersion: number = 0;
+  @State editingCardKey: string = '';
+  @State draggingCardKey: string = '';
+  @State resizingCardKey: string = '';
+  @State dragStartX: number = 0;
+  @State dragStartY: number = 0;
+  @State originalX: number = 0;
+  @State originalY: number = 0;
+  @State originalW: number = 100;
+  @State originalH: number = 120;
+  @State originalGroupId: string = '';
+  @State originalZIndex: number = 1;
+  @State canvasWidth: number = 320;
   private pageOptions: LayoutPageOption[] = [
     { pageKey: 'home', title: '首页' },
     { pageKey: 'bills', title: '账单' },
@@ -41,13 +61,23 @@ struct PageLayoutSettingsPage {
 
   // loadLayout 读取当前页面布局配置。
   loadLayout(): void {
-    this.clearDragSort();
+    this.clearLayoutGesture();
     PageCardLayoutService.loadPageLayout(PageUi.getAbilityContext(this.getUIContext()), this.currentPageKey)
       .then((config: PageCardLayoutConfig) => {
-        this.refreshLayoutState(config);
+        let freeConfig: PageCardLayoutConfig = {
+          pageKey: this.currentPageKey,
+          cards: config.cards,
+          layoutMode: 'free',
+          updatedAt: new Date().toISOString()
+        };
+        this.refreshLayoutState(freeConfig);
+        PageCardLayoutService.savePageLayout(PageUi.getAbilityContext(this.getUIContext()), freeConfig)
+          .then((normalizedConfig: PageCardLayoutConfig) => {
+            this.refreshLayoutState(normalizedConfig);
+          });
       })
       .catch(() => {
-        let defaultConfig = PageCardLayoutService.getDefaultLayout(this.currentPageKey);
+        let defaultConfig = PageCardLayoutService.getDefaultFreeLayout(this.currentPageKey);
         this.refreshLayoutState(defaultConfig);
         PageUi.showToast(this.getUIContext(), '页面布局加载失败');
       });
@@ -112,7 +142,7 @@ struct PageLayoutSettingsPage {
     this.refreshLayoutState({
       pageKey: this.currentPageKey,
       cards: this.reorderItems(nextItems),
-      layoutMode: this.layoutMode,
+      layoutMode: 'free',
       updatedAt: new Date().toISOString()
     });
     this.notifyPageLayoutChanged();
@@ -130,122 +160,9 @@ struct PageLayoutSettingsPage {
       });
   }
 
-  // switchLayoutMode 切换当前页面的布局编辑模式。
-  switchLayoutMode(mode: string): void {
-    if (this.layoutMode === mode) {
-      return;
-    }
-    this.refreshLayoutState({
-      pageKey: this.currentPageKey,
-      cards: this.copyLayoutItems(),
-      layoutMode: mode,
-      updatedAt: new Date().toISOString()
-    });
-    this.notifyPageLayoutChanged();
-    if (mode === 'free') {
-      PageCardLayoutService.applyFreeLayoutMode(PageUi.getAbilityContext(this.getUIContext()), this.currentPageKey)
-        .then((config: PageCardLayoutConfig) => {
-          this.refreshLayoutState(config);
-          this.notifyPageLayoutChanged();
-        })
-        .catch(() => {
-          PageUi.showToast(this.getUIContext(), '切换自由布局失败');
-          this.loadLayout();
-        });
-      return;
-    }
-    PageCardLayoutService.applyFlowLayoutMode(PageUi.getAbilityContext(this.getUIContext()), this.currentPageKey)
-      .then((config: PageCardLayoutConfig) => {
-        this.refreshLayoutState(config);
-        this.notifyPageLayoutChanged();
-      })
-      .catch(() => {
-        PageUi.showToast(this.getUIContext(), '切换列表布局失败');
-        this.loadLayout();
-      });
-  }
-
-  // moveCard 上移或下移指定卡片并立即保存。
-  moveCard(index: number, step: number): void {
-    this.clearDragSort();
-    let targetIndex = index + step;
-    let items = this.copyLayoutItems();
-    if (index < 0 || index >= items.length || targetIndex < 0 || targetIndex >= items.length) {
-      return;
-    }
-    let currentItem = items[index];
-    items[index] = items[targetIndex];
-    items[targetIndex] = currentItem;
-    this.saveLayout(this.reorderItems(items));
-  }
-
-  // startDragSort 记录当前长按或拖拽的卡片位置。
-  startDragSort(index: number): void {
-    if (!this.isValidLayoutIndex(index)) {
-      return;
-    }
-    this.dragSourceIndex = index;
-    this.dragTargetIndex = index;
-  }
-
-  // updateDragTarget 更新当前拖拽经过的目标位置，用于高亮提示。
-  updateDragTarget(index: number): void {
-    if (this.dragSourceIndex < 0 || !this.isValidLayoutIndex(index)) {
-      return;
-    }
-    this.dragTargetIndex = index;
-  }
-
-  // finishDragSort 将拖拽卡片移动到目标位置并保存布局。
-  finishDragSort(targetIndex: number): void {
-    if (this.dragSourceIndex < 0 || !this.isValidLayoutIndex(targetIndex)) {
-      return;
-    }
-    let sourceIndex = this.dragSourceIndex;
-    if (sourceIndex === targetIndex) {
-      return;
-    }
-    let items = this.copyLayoutItems();
-    let currentItem = items[sourceIndex];
-    items.splice(sourceIndex, 1);
-    items.splice(targetIndex, 0, currentItem);
-    let sortedItems = this.reorderItems(items);
-    this.clearDragSort();
-    this.saveLayout(sortedItems);
-  }
-
-  // clearDragSort 清除拖拽排序状态。
-  clearDragSort(): void {
-    this.dragSourceIndex = -1;
-    this.dragTargetIndex = -1;
-  }
-
-  // isValidLayoutIndex 判断卡片下标是否在当前列表范围内。
-  isValidLayoutIndex(index: number): boolean {
-    return index >= 0 && index < this.layoutItems.length;
-  }
-
-  // resetLayout 恢复当前页面默认布局。
-  resetLayout(): void {
-    this.clearDragSort();
-    let defaultConfig = PageCardLayoutService.getDefaultLayout(this.currentPageKey);
-    this.refreshLayoutState(defaultConfig);
-    this.notifyPageLayoutChanged();
-    PageCardLayoutService.resetPageLayout(PageUi.getAbilityContext(this.getUIContext()), this.currentPageKey)
-      .then((config: PageCardLayoutConfig) => {
-        this.refreshLayoutState(config);
-        this.notifyPageLayoutChanged();
-        PageUi.showToast(this.getUIContext(), '已恢复默认布局');
-      })
-      .catch(() => {
-        PageUi.showToast(this.getUIContext(), '恢复默认布局失败');
-        this.loadLayout();
-      });
-  }
-
   // resetFreeLayout 恢复当前页面默认自由布局坐标。
   resetFreeLayout(): void {
-    this.clearDragSort();
+    this.clearLayoutGesture();
     this.refreshLayoutState(this.buildOptimisticFreeResetConfig());
     this.notifyPageLayoutChanged();
     PageCardLayoutService.resetFreeLayout(PageUi.getAbilityContext(this.getUIContext()), this.currentPageKey)
@@ -265,7 +182,7 @@ struct PageLayoutSettingsPage {
     let nextConfig: PageCardLayoutConfig = {
       pageKey: this.currentPageKey,
       cards: this.reorderItems(items),
-      layoutMode: this.layoutMode,
+      layoutMode: 'free',
       updatedAt: new Date().toISOString()
     };
     this.refreshLayoutState(nextConfig);
@@ -289,7 +206,7 @@ struct PageLayoutSettingsPage {
     });
     this.layoutItems = [];
     this.layoutItems = nextItems;
-    this.layoutMode = config.layoutMode === 'free' ? 'free' : 'flow';
+    this.layoutMode = 'free';
     this.layoutRenderVersion = this.layoutRenderVersion + 1;
   }
 
@@ -304,6 +221,8 @@ struct PageLayoutSettingsPage {
           nextItem.visible = item.visible;
           nextItem.order = item.order;
           nextItem.size = item.size;
+          nextItem.groupId = '';
+          nextItem.zIndex = item.order;
         }
       });
       cards.push(nextItem);
@@ -326,7 +245,8 @@ struct PageLayoutSettingsPage {
   // getLayoutItemKey 生成包含布局状态的渲染键，避免 ArkUI 复用旧按钮选中态。
   getLayoutItemKey(item: PageCardLayoutItem): string {
     return item.cardKey + '_' + item.visible.toString() + '_' + item.size + '_' + item.order.toString() + '_' +
-      item.x.toString() + '_' + item.y.toString() + '_' + item.w.toString() + '_' + item.h.toString();
+      item.x.toString() + '_' + item.y.toString() + '_' + item.w.toString() + '_' + item.h.toString() + '_' +
+      item.groupId + '_' + item.zIndex.toString();
   }
 
   // notifyPageLayoutChanged 通知相关页面重新读取卡片布局。
@@ -356,7 +276,9 @@ struct PageLayoutSettingsPage {
       x: item.x,
       y: item.y,
       w: item.w,
-      h: item.h
+      h: item.h,
+      groupId: item.groupId,
+      zIndex: item.zIndex
     };
   }
 
@@ -366,6 +288,9 @@ struct PageLayoutSettingsPage {
     items.forEach((item: PageCardLayoutItem, index: number) => {
       let nextItem = this.copyLayoutItem(item);
       nextItem.order = index + 1;
+      if (nextItem.zIndex < 1) {
+        nextItem.zIndex = index + 1;
+      }
       result.push(nextItem);
     });
     return result;
@@ -403,29 +328,229 @@ struct PageLayoutSettingsPage {
       item.w.toString() + '% · h ' + item.h.toString();
   }
 
-  // moveFreeCard 按步进移动自由布局卡片位置。
-  moveFreeCard(index: number, deltaX: number, deltaY: number): void {
-    this.updateFreeCardFrame(index, deltaX, deltaY, 0, 0);
+  // startMoveCard 记录卡片拖拽移动前的原始位置。
+  startMoveCard(item: PageCardLayoutItem): void {
+    this.editingCardKey = item.cardKey;
+    this.draggingCardKey = item.cardKey;
+    this.resizingCardKey = '';
+    this.dragStartX = 0;
+    this.dragStartY = 0;
+    this.originalX = item.x;
+    this.originalY = item.y;
+    this.originalW = item.w;
+    this.originalH = item.h;
+    this.originalGroupId = item.groupId;
+    this.originalZIndex = item.zIndex;
   }
 
-  // resizeFreeCard 按步进调整自由布局卡片宽高。
-  resizeFreeCard(index: number, deltaW: number, deltaH: number): void {
-    this.updateFreeCardFrame(index, 0, 0, deltaW, deltaH);
+  // updateMoveCard 根据拖拽偏移实时预览卡片位置。
+  updateMoveCard(index: number, event: GestureEvent): void {
+    if (this.draggingCardKey.length === 0) {
+      return;
+    }
+    let nextX = this.clampFreeX(this.originalX + this.offsetToPercent(event.offsetX), this.originalW);
+    let nextY = this.clampFreeY(this.originalY + event.offsetY);
+    this.previewCardFrame(index, nextX, nextY, this.originalW, this.originalH);
   }
 
-  // updateFreeCardFrame 更新自由布局卡片的位置和尺寸并保存。
-  updateFreeCardFrame(index: number, deltaX: number, deltaY: number, deltaW: number, deltaH: number): void {
+  // finishMoveCard 结束卡片拖拽移动，吸附网格并保存布局。
+  finishMoveCard(index: number, event: GestureEvent): void {
+    if (this.draggingCardKey.length === 0) {
+      return;
+    }
+    let items = this.copyLayoutItems();
+    if (index < 0 || index >= items.length) {
+      this.clearLayoutGesture();
+      return;
+    }
+    let item = items[index];
+    item.x = this.snapPercent(this.clampFreeX(this.originalX + this.offsetToPercent(event.offsetX), item.w));
+    item.x = this.clampFreeX(item.x, item.w);
+    item.y = this.snapVp(this.clampFreeY(this.originalY + event.offsetY));
+    let result = this.resolveCardCollision(items, index);
+    this.clearLayoutGesture();
+    if (result.blocked) {
+      PageUi.showToast(this.getUIContext(), '卡片不能碰撞');
+    } else if (result.grouped) {
+      PageUi.showToast(this.getUIContext(), '已加入卡片组');
+    }
+    this.saveLayout(result.cards);
+  }
+
+  // startResizeCard 记录卡片拖拽缩放前的原始尺寸。
+  startResizeCard(item: PageCardLayoutItem): void {
+    this.editingCardKey = item.cardKey;
+    this.draggingCardKey = '';
+    this.resizingCardKey = item.cardKey;
+    this.dragStartX = 0;
+    this.dragStartY = 0;
+    this.originalX = item.x;
+    this.originalY = item.y;
+    this.originalW = item.w;
+    this.originalH = item.h;
+    this.originalGroupId = item.groupId;
+    this.originalZIndex = item.zIndex;
+  }
+
+  // updateResizeCard 根据拖拽偏移实时预览卡片宽高。
+  updateResizeCard(index: number, event: GestureEvent): void {
+    if (this.resizingCardKey.length === 0) {
+      return;
+    }
+    let nextW = this.clampFreeWidthForX(this.originalW + this.offsetToPercent(event.offsetX), this.originalX);
+    let nextH = this.clampFreeHeight(this.originalH + event.offsetY);
+    this.previewCardFrame(index, this.originalX, this.originalY, nextW, nextH);
+  }
+
+  // finishResizeCard 结束卡片拖拽缩放，吸附网格并保存布局。
+  finishResizeCard(index: number, event: GestureEvent): void {
+    if (this.resizingCardKey.length === 0) {
+      return;
+    }
+    let items = this.copyLayoutItems();
+    if (index < 0 || index >= items.length) {
+      this.clearLayoutGesture();
+      return;
+    }
+    let item = items[index];
+    item.w = this.snapPercent(this.clampFreeWidthForX(this.originalW + this.offsetToPercent(event.offsetX), item.x));
+    item.w = this.clampFreeWidthForX(item.w, item.x);
+    item.h = this.snapVp(this.clampFreeHeight(this.originalH + event.offsetY));
+    item.h = this.clampFreeHeight(item.h);
+    let result = this.resolveCardCollision(items, index);
+    this.clearLayoutGesture();
+    if (result.blocked) {
+      PageUi.showToast(this.getUIContext(), '卡片不能碰撞');
+    } else if (result.grouped) {
+      PageUi.showToast(this.getUIContext(), '已加入卡片组');
+    }
+    this.saveLayout(result.cards);
+  }
+
+  // previewCardFrame 替换当前卡片 frame，用于拖拽过程中的即时预览。
+  previewCardFrame(index: number, x: number, y: number, w: number, h: number): void {
     let items = this.copyLayoutItems();
     if (index < 0 || index >= items.length) {
       return;
     }
-    let item = items[index];
-    let nextW = this.clampFreeWidth(item.w + deltaW);
-    item.w = nextW;
-    item.x = this.clampFreeX(item.x + deltaX, nextW);
-    item.y = this.clampFreeY(item.y + deltaY);
-    item.h = this.clampFreeHeight(item.h + deltaH);
-    this.saveLayout(items);
+    items[index].x = x;
+    items[index].y = y;
+    items[index].w = w;
+    items[index].h = h;
+    this.refreshLayoutState({
+      pageKey: this.currentPageKey,
+      cards: items,
+      layoutMode: 'free',
+      updatedAt: new Date().toISOString()
+    });
+  }
+
+  // clearLayoutGesture 清除自由布局拖拽和缩放状态。
+  clearLayoutGesture(): void {
+    this.editingCardKey = '';
+    this.draggingCardKey = '';
+    this.resizingCardKey = '';
+    this.dragStartX = 0;
+    this.dragStartY = 0;
+  }
+
+  // resolveCardCollision 根据重叠面积决定回退、保存或加入分组。
+  resolveCardCollision(items: PageCardLayoutItem[], movingIndex: number): LayoutCollisionResult {
+    let movingItem = items[movingIndex];
+    let groupIndex = -1;
+    let collisionIndex = -1;
+    let hasSameGroupOverlap = false;
+    items.forEach((item: PageCardLayoutItem, index: number) => {
+      if (index === movingIndex || !item.visible || !movingItem.visible) {
+        return;
+      }
+      let overlapArea = this.getOverlapArea(movingItem, item);
+      if (overlapArea <= 0) {
+        return;
+      }
+      let sameGroup = movingItem.groupId.length > 0 && movingItem.groupId === item.groupId;
+      if (sameGroup) {
+        hasSameGroupOverlap = true;
+        return;
+      }
+      let groupOverlap = overlapArea >= item.w * item.h * 0.4 || this.isCenterInside(movingItem, item);
+      if (groupOverlap) {
+        groupIndex = index;
+      } else {
+        collisionIndex = index;
+      }
+    });
+    if (groupIndex >= 0) {
+      let groupId = items[groupIndex].groupId;
+      if (groupId.length === 0) {
+        groupId = 'group_' + new Date().getTime().toString();
+        items[groupIndex].groupId = groupId;
+        items[groupIndex].zIndex = items[groupIndex].zIndex > 0 ? items[groupIndex].zIndex : items[groupIndex].order;
+      }
+      movingItem.groupId = groupId;
+      movingItem.zIndex = this.getMaxGroupZIndex(items, groupId) + 1;
+      return { cards: items, blocked: false, grouped: true };
+    }
+    if (collisionIndex >= 0) {
+      movingItem.x = this.originalX;
+      movingItem.y = this.originalY;
+      movingItem.w = this.originalW;
+      movingItem.h = this.originalH;
+      movingItem.groupId = this.originalGroupId;
+      movingItem.zIndex = this.originalZIndex;
+      return { cards: items, blocked: true, grouped: false };
+    }
+    if (movingItem.groupId.length > 0 && !hasSameGroupOverlap) {
+      movingItem.groupId = '';
+      movingItem.zIndex = movingItem.order;
+    }
+    return { cards: items, blocked: false, grouped: false };
+  }
+
+  // getOverlapArea 计算两张卡片在自由画布中的重叠面积。
+  getOverlapArea(first: PageCardLayoutItem, second: PageCardLayoutItem): number {
+    let left = Math.max(first.x, second.x);
+    let right = Math.min(first.x + first.w, second.x + second.w);
+    let top = Math.max(first.y, second.y);
+    let bottom = Math.min(first.y + first.h, second.y + second.h);
+    if (right <= left || bottom <= top) {
+      return 0;
+    }
+    return (right - left) * (bottom - top);
+  }
+
+  // isCenterInside 判断拖动卡片中心点是否落入目标卡片内部。
+  isCenterInside(source: PageCardLayoutItem, target: PageCardLayoutItem): boolean {
+    let centerX = source.x + source.w / 2;
+    let centerY = source.y + source.h / 2;
+    return centerX >= target.x && centerX <= target.x + target.w && centerY >= target.y && centerY <= target.y + target.h;
+  }
+
+  // getMaxGroupZIndex 返回指定卡片组当前最大层级。
+  getMaxGroupZIndex(items: PageCardLayoutItem[], groupId: string): number {
+    let maxZIndex = 0;
+    items.forEach((item: PageCardLayoutItem) => {
+      if (item.groupId === groupId && item.zIndex > maxZIndex) {
+        maxZIndex = item.zIndex;
+      }
+    });
+    return maxZIndex;
+  }
+
+  // offsetToPercent 将横向拖拽偏移换算成画布宽度百分比。
+  offsetToPercent(offsetX: number): number {
+    let width = this.canvasWidth > 0 ? this.canvasWidth : 320;
+    return offsetX / width * 100;
+  }
+
+  // snapPercent 将百分比吸附到 5% 网格。
+  snapPercent(value: number): number {
+    return Math.round(value / 5) * 5;
+  }
+
+  // snapVp 将 vp 值吸附到 10vp 网格。
+  snapVp(value: number): number {
+    return Math.round(value / 10) * 10;
   }
 
   // clampFreeX 限制自由布局横向位置，避免卡片超出画布右侧。
@@ -462,6 +587,19 @@ struct PageLayoutSettingsPage {
     return w;
   }
 
+  // clampFreeWidthForX 根据当前 x 限制自由布局宽度，避免右侧超出画布。
+  clampFreeWidthForX(w: number, x: number): number {
+    let maxWidth = 100 - x;
+    if (maxWidth < 40) {
+      maxWidth = 40;
+    }
+    let width = this.clampFreeWidth(w);
+    if (width > maxWidth) {
+      return maxWidth;
+    }
+    return width;
+  }
+
   // clampFreeHeight 限制自由布局高度。
   clampFreeHeight(h: number): number {
     if (h < 80) {
@@ -488,21 +626,6 @@ struct PageLayoutSettingsPage {
       .onClick(() => this.switchPage(option.pageKey));
   }
 
-  // layoutModeButton 渲染列表模式和自由模式切换按钮。
-  @Builder
-  layoutModeButton(mode: string, title: string) {
-    Text(title)
-      .fontSize(14)
-      .fontWeight(this.layoutMode === mode ? FontWeight.Bold : FontWeight.Regular)
-      .fontColor(this.layoutMode === mode ? AppTheme.colors.whiteText : AppTheme.colors.normalText)
-      .textAlign(TextAlign.Center)
-      .height(34)
-      .layoutWeight(1)
-      .borderRadius(17)
-      .backgroundColor(this.layoutMode === mode ? AppTheme.colors.primaryOrange : AppTheme.colors.lightOrangeBackground)
-      .onClick(() => this.switchLayoutMode(mode));
-  }
-
   // sizeOptionButton 渲染卡片尺寸选择按钮。
   @Builder
   sizeOptionButton(item: PageCardLayoutItem, index: number, size: string, title: string) {
@@ -516,25 +639,6 @@ struct PageLayoutSettingsPage {
       .borderRadius(14)
       .backgroundColor(item.size === size ? AppTheme.colors.primaryOrange : AppTheme.colors.lightOrangeBackground)
       .onClick(() => this.updateCardSize(index, size));
-  }
-
-  // dragPreviewBuilder 渲染拖拽中的轻量预览。
-  @Builder
-  dragPreviewBuilder(item: PageCardLayoutItem) {
-    Row() {
-      Text('☰')
-        .fontSize(18)
-        .fontColor(AppTheme.colors.primaryOrange)
-        .margin({ right: 8 });
-      Text(item.title)
-        .fontSize(14)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(AppTheme.colors.titleText);
-    }
-    .padding({ left: 12, right: 12, top: 8, bottom: 8 })
-    .backgroundColor(AppTheme.colors.cardBackground)
-    .borderRadius(12)
-    .border({ width: 1, color: AppTheme.colors.primaryOrange });
   }
 
   // freePreviewCard 渲染自由布局画布中的卡片预览。
@@ -565,11 +669,37 @@ struct PageLayoutSettingsPage {
         .width('100%')
         .margin({ top: 8 });
 
-      Text('使用下方按钮调整位置和大小')
+      Text('拖动卡片移动，拖右下角缩放')
         .fontSize(11)
         .fontColor(AppTheme.colors.weakText)
         .width('100%')
         .margin({ top: 6 });
+
+      Row() {
+        Blank().layoutWeight(1);
+        Text('↘')
+          .fontSize(16)
+          .fontColor(AppTheme.colors.whiteText)
+          .textAlign(TextAlign.Center)
+          .width(30)
+          .height(30)
+          .borderRadius(15)
+          .backgroundColor(AppTheme.colors.primaryOrange)
+          .gesture(
+            PanGesture({ direction: PanDirection.All, distance: 3 })
+              .onActionStart((event: GestureEvent) => {
+                this.startResizeCard(item);
+              })
+              .onActionUpdate((event: GestureEvent) => {
+                this.updateResizeCard(index, event);
+              })
+              .onActionEnd((event: GestureEvent) => {
+                this.finishResizeCard(index, event);
+              })
+          );
+      }
+      .width('100%')
+      .margin({ top: 8 });
     }
     .width(item.w.toString() + '%')
     .height(item.h)
@@ -579,8 +709,24 @@ struct PageLayoutSettingsPage {
     .border({ width: 1, color: AppTheme.colors.primaryOrange })
     .shadow({ radius: 8, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 3 })
     .clip(true)
+    .opacity(this.draggingCardKey === item.cardKey || this.resizingCardKey === item.cardKey ? 0.72 : 1)
     .position({ x: item.x.toString() + '%', y: item.y })
-    .onClick(() => this.updateDragTarget(index));
+    .zIndex(item.zIndex)
+    .onClick(() => {
+      this.editingCardKey = item.cardKey;
+    })
+    .gesture(
+      PanGesture({ direction: PanDirection.All, distance: 3 })
+        .onActionStart((event: GestureEvent) => {
+          this.startMoveCard(item);
+        })
+        .onActionUpdate((event: GestureEvent) => {
+          this.updateMoveCard(index, event);
+        })
+        .onActionEnd((event: GestureEvent) => {
+          this.finishMoveCard(index, event);
+        })
+    );
   }
 
   // freeCardControlRow 渲染自由布局卡片控制区。
@@ -634,201 +780,9 @@ struct PageLayoutSettingsPage {
           .margin({ top: 10 })
           .onClick(() => this.deleteCustomCard(item));
       }
-
-      Row() {
-        Button('左')
-          .height(30)
-          .fontSize(12)
-          .fontColor(AppTheme.colors.normalText)
-          .backgroundColor(AppTheme.colors.lightOrangeBackground)
-          .borderRadius(15)
-          .layoutWeight(1)
-          .onClick(() => this.moveFreeCard(index, -5, 0));
-        Button('右')
-          .height(30)
-          .fontSize(12)
-          .fontColor(AppTheme.colors.normalText)
-          .backgroundColor(AppTheme.colors.lightOrangeBackground)
-          .borderRadius(15)
-          .layoutWeight(1)
-          .margin({ left: 8 })
-          .onClick(() => this.moveFreeCard(index, 5, 0));
-        Button('上')
-          .height(30)
-          .fontSize(12)
-          .fontColor(AppTheme.colors.normalText)
-          .backgroundColor(AppTheme.colors.lightOrangeBackground)
-          .borderRadius(15)
-          .layoutWeight(1)
-          .margin({ left: 8 })
-          .onClick(() => this.moveFreeCard(index, 0, -20));
-        Button('下')
-          .height(30)
-          .fontSize(12)
-          .fontColor(AppTheme.colors.normalText)
-          .backgroundColor(AppTheme.colors.lightOrangeBackground)
-          .borderRadius(15)
-          .layoutWeight(1)
-          .margin({ left: 8 })
-          .onClick(() => this.moveFreeCard(index, 0, 20));
-      }
-      .width('100%')
-      .margin({ top: 10 });
-
-      Row() {
-        Button('变宽')
-          .height(30)
-          .fontSize(12)
-          .fontColor(AppTheme.colors.normalText)
-          .backgroundColor(AppTheme.colors.lightOrangeBackground)
-          .borderRadius(15)
-          .layoutWeight(1)
-          .onClick(() => this.resizeFreeCard(index, 5, 0));
-        Button('变窄')
-          .height(30)
-          .fontSize(12)
-          .fontColor(AppTheme.colors.normalText)
-          .backgroundColor(AppTheme.colors.lightOrangeBackground)
-          .borderRadius(15)
-          .layoutWeight(1)
-          .margin({ left: 8 })
-          .onClick(() => this.resizeFreeCard(index, -5, 0));
-        Button('变高')
-          .height(30)
-          .fontSize(12)
-          .fontColor(AppTheme.colors.normalText)
-          .backgroundColor(AppTheme.colors.lightOrangeBackground)
-          .borderRadius(15)
-          .layoutWeight(1)
-          .margin({ left: 8 })
-          .onClick(() => this.resizeFreeCard(index, 0, 20));
-        Button('变矮')
-          .height(30)
-          .fontSize(12)
-          .fontColor(AppTheme.colors.normalText)
-          .backgroundColor(AppTheme.colors.lightOrangeBackground)
-          .borderRadius(15)
-          .layoutWeight(1)
-          .margin({ left: 8 })
-          .onClick(() => this.resizeFreeCard(index, 0, -20));
-      }
-      .width('100%')
-      .margin({ top: 8 });
     }
     .width('100%')
     .padding({ left: 8, right: 8, top: 12, bottom: 12 });
-  }
-
-  // layoutCardRow 渲染单个卡片布局设置项。
-  @Builder
-  layoutCardRow(item: PageCardLayoutItem, index: number) {
-    Column() {
-      Row() {
-        Column() {
-          Text('☰')
-            .fontSize(20)
-            .fontColor(this.dragSourceIndex === index ? AppTheme.colors.primaryOrange : AppTheme.colors.secondaryText)
-            .textAlign(TextAlign.Center);
-          Text('拖动')
-            .fontSize(10)
-            .fontColor(AppTheme.colors.secondaryText)
-            .margin({ top: 2 });
-        }
-        .width(38)
-        .height(44)
-        .justifyContent(FlexAlign.Center)
-        .alignItems(HorizontalAlign.Center)
-        .margin({ right: 10 })
-        .draggable(true)
-        .gesture(
-          LongPressGesture({ repeat: false })
-            .onAction(() => this.startDragSort(index))
-        )
-        .onDragStart(() => {
-          this.startDragSort(index);
-          return this.dragPreviewBuilder(item);
-        })
-        .onClick(() => this.finishDragSort(index));
-
-        Column() {
-          Text(item.title)
-            .fontSize(15)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(AppTheme.colors.titleText);
-          Text((item.visible ? '显示' : '隐藏') + ' · ' + this.getSizeTitle(item.size))
-            .fontSize(12)
-            .fontColor(AppTheme.colors.secondaryText)
-            .margin({ top: 4 });
-        }
-        .layoutWeight(1)
-        .alignItems(HorizontalAlign.Start);
-
-        Toggle({ type: ToggleType.Switch, isOn: item.visible })
-          .selectedColor(AppTheme.colors.primaryOrange)
-          .onChange((isOn: boolean) => this.toggleCardVisible(index, isOn));
-
-        Button('上移')
-          .height(32)
-          .fontSize(12)
-          .fontColor(index > 0 ? AppTheme.colors.titleText : AppTheme.colors.secondaryText)
-          .backgroundColor(AppTheme.colors.lightOrangeBackground)
-          .borderRadius(16)
-          .padding({ left: 10, right: 10 })
-          .enabled(index > 0)
-          .margin({ left: 10 })
-          .onClick(() => this.moveCard(index, -1));
-
-        Button('下移')
-          .height(32)
-          .fontSize(12)
-          .fontColor(index < this.layoutItems.length - 1 ? AppTheme.colors.titleText : AppTheme.colors.secondaryText)
-          .backgroundColor(AppTheme.colors.lightOrangeBackground)
-          .borderRadius(16)
-          .padding({ left: 10, right: 10 })
-          .enabled(index < this.layoutItems.length - 1)
-          .margin({ left: 8 })
-          .onClick(() => this.moveCard(index, 1));
-
-      }
-      .width('100%')
-      .alignItems(VerticalAlign.Center);
-
-      Row() {
-        Text('大小')
-          .fontSize(12)
-          .fontColor(AppTheme.colors.secondaryText)
-          .margin({ right: 10 });
-        this.sizeOptionButton(item, index, 'large', '大');
-        Blank().width(8);
-        this.sizeOptionButton(item, index, 'normal', '普通');
-        Blank().width(8);
-        this.sizeOptionButton(item, index, 'compact', '紧凑');
-      }
-      .width('100%')
-      .alignItems(VerticalAlign.Center)
-      .margin({ top: 10 });
-
-      if (PageCardLayoutService.isCustomCardKey(item.cardKey)) {
-        Button('删除自定义卡片')
-          .width('100%')
-          .height(34)
-          .fontSize(12)
-          .fontColor(AppTheme.colors.warningRed)
-          .backgroundColor('#FFFFEFEF')
-          .borderRadius(17)
-          .margin({ top: 10 })
-          .onClick(() => this.deleteCustomCard(item));
-      }
-    }
-    .width('100%')
-    .padding({ left: 8, right: 8, top: 10, bottom: 10 })
-    .opacity(this.dragSourceIndex === index ? 0.68 : 1)
-    .backgroundColor(this.dragTargetIndex === index ? AppTheme.colors.lightOrangeBackground : AppTheme.colors.cardBackground)
-    .borderRadius(12)
-    .border({ width: 1, color: this.dragTargetIndex === index ? AppTheme.colors.primaryOrange : '#00000000' })
-    .onDragEnter(() => this.updateDragTarget(index))
-    .onDragMove(() => this.updateDragTarget(index))
-    .onDrop(() => this.finishDragSort(index));
   }
 
   // build 组合页面布局设置内容。
@@ -881,143 +835,66 @@ struct PageLayoutSettingsPage {
             .onClick(() => this.openCustomCardEditPage());
         }
 
-        Row() {
-          this.layoutModeButton('flow', '列表模式');
-          this.layoutModeButton('free', '自由模式');
-        }
-        .width('100%')
-        .padding(4)
-        .backgroundColor(AppTheme.colors.cardBackground)
-        .borderRadius(21)
-        .border({ width: 1, color: AppTheme.colors.cardBorder })
-        .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 3 })
-        .margin({ bottom: 16 });
-
-        if (this.layoutMode === 'flow') {
-          Column() {
-            Text(this.getCurrentPageTitle() + '布局')
-              .fontSize(16)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(AppTheme.colors.titleText)
-              .width('100%')
-              .margin({ bottom: 8 });
-
-            Row() {
-              Text(this.dragSourceIndex >= 0 ? '排序中：拖到目标卡片松手，或点击目标手柄移动' : '长按左侧手柄拖动排序')
-                .fontSize(12)
-                .fontColor(AppTheme.colors.secondaryText)
-                .layoutWeight(1);
-              if (this.dragSourceIndex >= 0) {
-                Text('取消')
-                  .fontSize(12)
-                  .fontColor(AppTheme.colors.primaryOrange)
-                  .padding({ left: 10, right: 10, top: 4, bottom: 4 })
-                  .onClick(() => this.clearDragSort());
-              }
-            }
+        Column() {
+          Text(this.getCurrentPageTitle() + '自由布局')
+            .fontSize(16)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(AppTheme.colors.titleText)
             .width('100%')
-            .alignItems(VerticalAlign.Center)
-            .margin({ bottom: 8 });
+            .margin({ bottom: 6 });
+          Text('拖动卡片移动，拖右下角调整大小')
+            .fontSize(12)
+            .fontColor(AppTheme.colors.secondaryText)
+            .width('100%')
+            .margin({ bottom: 12 });
 
+          Stack() {
             ForEach(this.layoutItems, (item: PageCardLayoutItem, index: number) => {
-              this.layoutCardRow(item, index);
-              if (index < this.layoutItems.length - 1) {
-                Divider().height(1).color(AppTheme.colors.divider);
+              if (item.visible) {
+                this.freePreviewCard(item, index);
               }
             }, (item: PageCardLayoutItem) => this.getLayoutItemKey(item))
           }
           .width('100%')
-          .padding({ left: 16, right: 16, top: 16, bottom: 8 })
-          .backgroundColor(AppTheme.colors.cardBackground)
-          .borderRadius(AppTheme.radius.card)
+          .height(this.getFreeCanvasHeight())
+          .alignContent(Alignment.TopStart)
+          .backgroundColor(AppTheme.colors.lightOrangeBackground)
+          .borderRadius(16)
           .border({ width: 1, color: AppTheme.colors.cardBorder })
-          .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
-          .margin({ bottom: 18 });
+          .clip(true)
+          .margin({ bottom: 16 });
 
-          Button('恢复默认布局')
-            .width('100%')
-            .height(46)
+          Text('卡片属性')
             .fontSize(15)
             .fontWeight(FontWeight.Bold)
-            .fontColor(AppTheme.colors.whiteText)
-            .backgroundColor(AppTheme.colors.primaryOrange)
-            .borderRadius(AppTheme.radius.button)
-            .onClick(() => this.resetLayout());
-        } else {
-          Column() {
-            Text(this.getCurrentPageTitle() + '自由布局')
-              .fontSize(16)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(AppTheme.colors.titleText)
-              .width('100%')
-              .margin({ bottom: 6 });
-            Text('画布按 x/y/w/h 渲染，使用下方按钮调整位置和大小')
-              .fontSize(12)
-              .fontColor(AppTheme.colors.secondaryText)
-              .width('100%')
-              .margin({ bottom: 12 });
-
-            Stack() {
-              ForEach(this.layoutItems, (item: PageCardLayoutItem, index: number) => {
-                if (item.visible) {
-                  this.freePreviewCard(item, index);
-                }
-              }, (item: PageCardLayoutItem) => this.getLayoutItemKey(item))
-            }
+            .fontColor(AppTheme.colors.titleText)
             .width('100%')
-            .height(this.getFreeCanvasHeight())
-            .alignContent(Alignment.TopStart)
-            .backgroundColor(AppTheme.colors.lightOrangeBackground)
-            .borderRadius(16)
-            .border({ width: 1, color: AppTheme.colors.cardBorder })
-            .clip(true)
-            .margin({ bottom: 16 });
+            .margin({ bottom: 8 });
 
-            Text('卡片控制')
-              .fontSize(15)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(AppTheme.colors.titleText)
-              .width('100%')
-              .margin({ bottom: 8 });
-
-            ForEach(this.layoutItems, (item: PageCardLayoutItem, index: number) => {
-              this.freeCardControlRow(item, index);
-              if (index < this.layoutItems.length - 1) {
-                Divider().height(1).color(AppTheme.colors.divider);
-              }
-            }, (item: PageCardLayoutItem) => this.getLayoutItemKey(item))
-          }
-          .width('100%')
-          .padding({ left: 16, right: 16, top: 16, bottom: 8 })
-          .backgroundColor(AppTheme.colors.cardBackground)
-          .borderRadius(AppTheme.radius.card)
-          .border({ width: 1, color: AppTheme.colors.cardBorder })
-          .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
-          .margin({ bottom: 18 });
-
-          Row() {
-            Button('恢复默认布局')
-              .height(46)
-              .fontSize(14)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(AppTheme.colors.normalText)
-              .backgroundColor(AppTheme.colors.lightOrangeBackground)
-              .borderRadius(AppTheme.radius.button)
-              .layoutWeight(1)
-              .onClick(() => this.resetLayout());
-            Button('恢复默认自由布局')
-              .height(46)
-              .fontSize(14)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(AppTheme.colors.whiteText)
-              .backgroundColor(AppTheme.colors.primaryOrange)
-              .borderRadius(AppTheme.radius.button)
-              .layoutWeight(1)
-              .margin({ left: 10 })
-              .onClick(() => this.resetFreeLayout());
-          }
-          .width('100%');
+          ForEach(this.layoutItems, (item: PageCardLayoutItem, index: number) => {
+            this.freeCardControlRow(item, index);
+            if (index < this.layoutItems.length - 1) {
+              Divider().height(1).color(AppTheme.colors.divider);
+            }
+          }, (item: PageCardLayoutItem) => this.getLayoutItemKey(item))
         }
+        .width('100%')
+        .padding({ left: 16, right: 16, top: 16, bottom: 8 })
+        .backgroundColor(AppTheme.colors.cardBackground)
+        .borderRadius(AppTheme.radius.card)
+        .border({ width: 1, color: AppTheme.colors.cardBorder })
+        .shadow({ radius: 10, color: AppTheme.colors.cardShadow, offsetX: 0, offsetY: 4 })
+        .margin({ bottom: 18 });
+
+        Button('恢复默认自由布局')
+          .width('100%')
+          .height(46)
+          .fontSize(15)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppTheme.colors.whiteText)
+          .backgroundColor(AppTheme.colors.primaryOrange)
+          .borderRadius(AppTheme.radius.button)
+          .onClick(() => this.resetFreeLayout());
       }
       .width('100%')
       .padding({ left: 18, right: 18, top: 18, bottom: 24 })
