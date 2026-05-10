@@ -17,6 +17,8 @@ interface LayoutPageOption {
 struct PageLayoutSettingsPage {
   @State layoutItems: PageCardLayoutItem[] = [];
   @State currentPageKey: string = 'home';
+  @State dragSourceIndex: number = -1;
+  @State dragTargetIndex: number = -1;
   private pageOptions: LayoutPageOption[] = [
     { pageKey: 'home', title: '首页' },
     { pageKey: 'bills', title: '账单' },
@@ -31,6 +33,7 @@ struct PageLayoutSettingsPage {
 
   // loadLayout 读取当前页面布局配置。
   loadLayout(): void {
+    this.clearDragSort();
     PageCardLayoutService.loadPageLayout(PageUi.getAbilityContext(this.getUIContext()), this.currentPageKey)
       .then((config: PageCardLayoutConfig) => {
         this.layoutItems = config.cards;
@@ -83,6 +86,7 @@ struct PageLayoutSettingsPage {
 
   // moveCard 上移或下移指定卡片并立即保存。
   moveCard(index: number, step: number): void {
+    this.clearDragSort();
     let targetIndex = index + step;
     let items = this.copyLayoutItems();
     if (index < 0 || index >= items.length || targetIndex < 0 || targetIndex >= items.length) {
@@ -94,8 +98,56 @@ struct PageLayoutSettingsPage {
     this.saveLayout(this.reorderItems(items));
   }
 
+  // startDragSort 记录当前长按或拖拽的卡片位置。
+  startDragSort(index: number): void {
+    if (!this.isValidLayoutIndex(index)) {
+      return;
+    }
+    this.dragSourceIndex = index;
+    this.dragTargetIndex = index;
+  }
+
+  // updateDragTarget 更新当前拖拽经过的目标位置，用于高亮提示。
+  updateDragTarget(index: number): void {
+    if (this.dragSourceIndex < 0 || !this.isValidLayoutIndex(index)) {
+      return;
+    }
+    this.dragTargetIndex = index;
+  }
+
+  // finishDragSort 将拖拽卡片移动到目标位置并保存布局。
+  finishDragSort(targetIndex: number): void {
+    if (this.dragSourceIndex < 0 || !this.isValidLayoutIndex(targetIndex)) {
+      return;
+    }
+    let sourceIndex = this.dragSourceIndex;
+    if (sourceIndex === targetIndex) {
+      return;
+    }
+    let items = this.copyLayoutItems();
+    let currentItem = items[sourceIndex];
+    items.splice(sourceIndex, 1);
+    items.splice(targetIndex, 0, currentItem);
+    let sortedItems = this.reorderItems(items);
+    this.layoutItems = sortedItems;
+    this.clearDragSort();
+    this.saveLayout(sortedItems);
+  }
+
+  // clearDragSort 清除拖拽排序状态。
+  clearDragSort(): void {
+    this.dragSourceIndex = -1;
+    this.dragTargetIndex = -1;
+  }
+
+  // isValidLayoutIndex 判断卡片下标是否在当前列表范围内。
+  isValidLayoutIndex(index: number): boolean {
+    return index >= 0 && index < this.layoutItems.length;
+  }
+
   // resetLayout 恢复当前页面默认布局。
   resetLayout(): void {
+    this.clearDragSort();
     PageCardLayoutService.resetPageLayout(PageUi.getAbilityContext(this.getUIContext()), this.currentPageKey)
       .then((config: PageCardLayoutConfig) => {
         this.layoutItems = config.cards;
@@ -203,11 +255,56 @@ struct PageLayoutSettingsPage {
       .onClick(() => this.updateCardSize(index, size));
   }
 
+  // dragPreviewBuilder 渲染拖拽中的轻量预览。
+  @Builder
+  dragPreviewBuilder(item: PageCardLayoutItem) {
+    Row() {
+      Text('☰')
+        .fontSize(18)
+        .fontColor(AppTheme.colors.primaryOrange)
+        .margin({ right: 8 });
+      Text(item.title)
+        .fontSize(14)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(AppTheme.colors.titleText);
+    }
+    .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+    .backgroundColor(AppTheme.colors.cardBackground)
+    .borderRadius(12)
+    .border({ width: 1, color: AppTheme.colors.primaryOrange });
+  }
+
   // layoutCardRow 渲染单个卡片布局设置项。
   @Builder
   layoutCardRow(item: PageCardLayoutItem, index: number) {
     Column() {
       Row() {
+        Column() {
+          Text('☰')
+            .fontSize(20)
+            .fontColor(this.dragSourceIndex === index ? AppTheme.colors.primaryOrange : AppTheme.colors.secondaryText)
+            .textAlign(TextAlign.Center);
+          Text('拖动')
+            .fontSize(10)
+            .fontColor(AppTheme.colors.secondaryText)
+            .margin({ top: 2 });
+        }
+        .width(38)
+        .height(44)
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
+        .margin({ right: 10 })
+        .draggable(true)
+        .gesture(
+          LongPressGesture({ repeat: false })
+            .onAction(() => this.startDragSort(index))
+        )
+        .onDragStart(() => {
+          this.startDragSort(index);
+          return this.dragPreviewBuilder(item);
+        })
+        .onClick(() => this.finishDragSort(index));
+
         Column() {
           Text(item.title)
             .fontSize(15)
@@ -266,7 +363,14 @@ struct PageLayoutSettingsPage {
       .margin({ top: 10 });
     }
     .width('100%')
-    .padding({ top: 10, bottom: 10 });
+    .padding({ left: 8, right: 8, top: 10, bottom: 10 })
+    .opacity(this.dragSourceIndex === index ? 0.68 : 1)
+    .backgroundColor(this.dragTargetIndex === index ? AppTheme.colors.lightOrangeBackground : AppTheme.colors.cardBackground)
+    .borderRadius(12)
+    .border({ width: 1, color: this.dragTargetIndex === index ? AppTheme.colors.primaryOrange : '#00000000' })
+    .onDragEnter(() => this.updateDragTarget(index))
+    .onDragMove(() => this.updateDragTarget(index))
+    .onDrop(() => this.finishDragSort(index));
   }
 
   // build 组合页面布局设置内容。
@@ -313,6 +417,23 @@ struct PageLayoutSettingsPage {
             .fontColor(AppTheme.colors.titleText)
             .width('100%')
             .margin({ bottom: 8 });
+
+          Row() {
+            Text(this.dragSourceIndex >= 0 ? '排序中：拖到目标卡片松手，或点击目标手柄移动' : '长按左侧手柄拖动排序')
+              .fontSize(12)
+              .fontColor(AppTheme.colors.secondaryText)
+              .layoutWeight(1);
+            if (this.dragSourceIndex >= 0) {
+              Text('取消')
+                .fontSize(12)
+                .fontColor(AppTheme.colors.primaryOrange)
+                .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+                .onClick(() => this.clearDragSort());
+            }
+          }
+          .width('100%')
+          .alignItems(VerticalAlign.Center)
+          .margin({ bottom: 8 });
 
           ForEach(this.layoutItems, (item: PageCardLayoutItem, index: number) => {
             this.layoutCardRow(item, index);
