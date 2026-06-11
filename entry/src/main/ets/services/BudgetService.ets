@@ -1,7 +1,6 @@
 import { common } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { BudgetSettingsModel, CategoryBudgetModel } from '../models/BudgetModel';
-import { CategoryModel } from '../models/CategoryModel';
 import { MockData } from '../mock/MockData';
 
 // BudgetService 负责月预算和分类预算的本地持久化。
@@ -60,20 +59,16 @@ export class BudgetService {
     return amount;
   }
 
-  // normalizeSettings 清理非法预算数据并补齐月份。
+  // normalizeSettings 清理非法预算数据并保留用户自定义分类快照。
   private static normalizeSettings(settings: BudgetSettingsModel): BudgetSettingsModel {
     let categoryBudgets: CategoryBudgetModel[] = [];
     settings.categoryBudgets.forEach((item: CategoryBudgetModel) => {
-      if (item.amount > 0) {
-        let category = BudgetService.getExpenseCategory(item.categoryId);
-        let categoryName = category.id === item.categoryId ? category.name : item.categoryName;
-        let categoryIcon = category.id === item.categoryId ? category.icon : item.categoryIcon;
-        let categoryColor = category.id === item.categoryId ? category.color : item.categoryColor;
+      if (item.amount > 0 && item.categoryId.length > 0) {
         let budget: CategoryBudgetModel = {
           categoryId: item.categoryId,
-          categoryName: categoryName.length > 0 ? categoryName : '分类',
-          categoryIcon: categoryIcon.length > 0 ? categoryIcon : '类',
-          categoryColor: categoryColor.length > 0 ? categoryColor : '#FFF0DD',
+          categoryName: item.categoryName.length > 0 ? item.categoryName : '分类',
+          categoryIcon: item.categoryIcon.length > 0 ? item.categoryIcon : '类',
+          categoryColor: item.categoryColor.length > 0 ? item.categoryColor : '#FFF0DD',
           amount: item.amount
         };
         categoryBudgets.push(budget);
@@ -86,24 +81,5 @@ export class BudgetService {
       updatedAt: settings.updatedAt
     };
     return normalized;
-  }
-
-  // getExpenseCategory 返回支出分类，找不到时保留原分类内容。
-  private static getExpenseCategory(categoryId: string): CategoryModel {
-    let selectedCategory: CategoryModel = {
-      id: '',
-      name: '',
-      type: MockData.expenseCategories[0].type,
-      icon: '',
-      color: '',
-      sort: 0,
-      isEnabled: true
-    };
-    MockData.expenseCategories.forEach((category: CategoryModel) => {
-      if (category.id === categoryId) {
-        selectedCategory = category;
-      }
-    });
-    return selectedCategory;
   }
 }
