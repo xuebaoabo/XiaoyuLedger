@@ -1,10 +1,15 @@
 import { common } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
+import { AccountModel } from '../models/AccountModel';
+import { CategoryModel } from '../models/CategoryModel';
 import { LedgerRecord, RecordType, SyncStatus } from '../models/RecordModel';
 import { NotificationParseResult } from '../models/NotificationParseResult';
 import { ParseStatus, PendingRecord, PendingRecordStatus, PendingRecordType } from '../models/PendingRecord';
 import { LedgerRepository } from '../repository/LedgerRepository';
 import { MockData } from '../mock/MockData';
+import { AccountService } from './AccountService';
+import { CategoryService } from './CategoryService';
+import { CloudSyncService } from './CloudSyncService';
 import { NotificationDedupService } from './NotificationDedupService';
 
 // PendingRecordService 负责待确认账单的本地持久化管理和保存到账本。
@@ -138,61 +143,97 @@ export class PendingRecordService {
     return success;
   }
 
-  // savePendingRecord 保存待确认账单为正式账单。
+  // savePendingRecord 保存待确认账单为正式账单，并同步账户余额和云同步状态。
   static async savePendingRecord(id: string, context: common.UIAbilityContext): Promise<boolean> {
     await PendingRecordService.ensureLoaded(context);
     let pendingRecord = PendingRecordService.getPendingRecordById(id);
-    if (pendingRecord === null || pendingRecord.amount <= 0) {
+    if (pendingRecord === null || pendingRecord.amount <= 0 || pendingRecord.pendingStatus === PendingRecordStatus.Saved) {
       return false;
     }
-    let ledgerRecord = PendingRecordService.toLedgerRecord(pendingRecord);
+
     let records = await LedgerRepository.loadRecords(context);
-    let nextRecords = [ledgerRecord].concat(records);
-    await LedgerRepository.saveRecords(context, nextRecords);
-    pendingRecord.pendingStatus = PendingRecordStatus.Saved;
-    pendingRecord.updatedAt = new Date().getTime();
-    PendingRecordService.updatePendingRecord(pendingRecord);
-    await PendingRecordService.persistPendingRecords(context);
-    return true;
+    if (PendingRecordService.hasSavedLedgerRecord(records, pendingRecord.id)) {
+      pendingRecord.pendingStatus = PendingRecordStatus.Saved;
+      pendingRecord.updatedAt = new Date().getTime();
+      PendingRecordService.updatePendingRecord(pendingRecord);
+      await PendingRecordService.persistPendingRecords(context);
+      return true;
+    }
+
+    let categories = await CategoryService.loadCategories(context);
+    let accounts = await AccountService.loadAccounts(context);
+    let ledgerRecord = PendingRecordService.toLedgerRecord(pendingRecord, categories);
+    let markedRecord = await CloudSyncService.markRecordChanged(context, ledgerRecord);
+    let nextRecords = [markedRecord].concat(records);
+    let nextAccounts = AccountService.applyRecordBalanceChange(accounts, markedRecord, 1);
+    let recordsSaved = false;
+
+    try {
+      await LedgerRepository.saveRecords(context, nextRecords);
+      recordsSaved = true;
+      await AccountService.saveAccounts(context, nextAccounts);
+      pendingRecord.pendingStatus = PendingRecordStatus.Saved;
+      pendingRecord.updatedAt = new Date().getTime();
+      PendingRecordService.updatePendingRecord(pendingRecord);
+      await PendingRecordService.persistPendingRecords(context);
+      return true;
+    } catch (error) {
+      if (recordsSaved) {
+        try {
+          await LedgerRepository.saveRecords(context, records);
+          await AccountService.saveAccounts(context, accounts);
+        } catch (rollbackError) {
+        }
+      }
+      return false;
+    }
   }
 
   // toLedgerRecord 将待确认账单转换为正式账单。
-  static toLedgerRecord(pendingRecord: PendingRecord): LedgerRecord {
+  static toLedgerRecord(pendingRecord: PendingRecord, categories: CategoryModel[] = CategoryService.createDefaultCategories()): LedgerRecord {
     let recordDate = MockData.formatDateValue(new Date(pendingRecord.notificationTime).getFullYear(),
       new Date(pendingRecord.notificationTime).getMonth() + 1, new Date(pendingRecord.notificationTime).getDate());
-    let recordType = RecordType.Expense;
-    if (pendingRecord.recordType === PendingRecordType.Income || pendingRecord.recordType === PendingRecordType.Refund) {
-      recordType = RecordType.Income;
-    } else if (pendingRecord.recordType === PendingRecordType.Transfer) {
-      recordType = RecordType.Transfer;
-    }
+    let recordType = PendingRecordService.getLedgerRecordType(pendingRecord.recordType);
+    let category = CategoryService.getCategoryById(categories, pendingRecord.categoryId, recordType);
     let remark = pendingRecord.recordType === PendingRecordType.Refund ?
       '退款：' + pendingRecord.remark : pendingRecord.remark;
+    let nowText = MockData.getCurrentDateText() + ' 00:00:00';
     let record: LedgerRecord = {
       id: 'local-' + new Date().getTime().toString(),
       userId: '',
       type: recordType,
       amount: pendingRecord.amount,
-      categoryId: pendingRecord.categoryId,
-      categoryName: pendingRecord.categoryName,
-      categoryIcon: MockData.getCategoryById(pendingRecord.categoryId, RecordType.Expense).icon,
-      categoryColor: MockData.getCategoryById(pendingRecord.categoryId, RecordType.Expense).color,
+      categoryId: category.id,
+      categoryName: category.name,
+      categoryIcon: category.icon,
+      categoryColor: category.color,
       accountId: pendingRecord.accountId,
       accountName: pendingRecord.accountName,
       merchantName: pendingRecord.merchantName,
-      remark: remark,
+      remark: remark.trim().length > 0 ? remark.trim() : category.name,
       tagIds: [],
       tagNames: '',
       recordTime: recordDate,
       source: '支付通知辅助记账',
       sourcePendingRecordId: pendingRecord.id,
       weekDay: MockData.getWeekDay(recordDate),
-      createdAt: recordDate + ' 00:00:00',
-      updatedAt: recordDate + ' 00:00:00',
+      createdAt: nowText,
+      updatedAt: nowText,
       isDeleted: false,
       syncStatus: SyncStatus.NotSynced
     };
     return record;
+  }
+
+  // getLedgerRecordType 将待确认类型映射为正式账单类型。
+  static getLedgerRecordType(recordType: PendingRecordType): RecordType {
+    if (recordType === PendingRecordType.Income || recordType === PendingRecordType.Refund) {
+      return RecordType.Income;
+    }
+    if (recordType === PendingRecordType.Transfer) {
+      return RecordType.Transfer;
+    }
+    return RecordType.Expense;
   }
 
   // ensureLoaded 确保内存列表已从本地存储加载。
@@ -207,6 +248,17 @@ export class PendingRecordService {
     let store = await preferences.getPreferences(context, PendingRecordService.storeName);
     await store.put(PendingRecordService.recordsKey, JSON.stringify(PendingRecordService.pendingRecords));
     await store.flush();
+  }
+
+  // hasSavedLedgerRecord 判断正式账本里是否已经保存过同一条待确认记录。
+  private static hasSavedLedgerRecord(records: LedgerRecord[], pendingRecordId: string): boolean {
+    let exists = false;
+    records.forEach((record: LedgerRecord) => {
+      if (!record.isDeleted && record.sourcePendingRecordId === pendingRecordId) {
+        exists = true;
+      }
+    });
+    return exists;
   }
 
   // hasDedupKey 判断本地列表中是否已有同一条通知生成的账单。
