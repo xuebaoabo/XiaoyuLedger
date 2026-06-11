@@ -64,6 +64,7 @@ struct ConfirmPendingRecordPage {
       this.selectedDay = date.getDate();
       this.rawTitle = record.notificationTitle;
       this.rawText = record.notificationText;
+      this.ensureCategoryForSelectedType();
       this.recordLoaded = true;
     }
   }
@@ -126,9 +127,39 @@ struct ConfirmPendingRecordPage {
       });
   }
 
+  // getSelectedLedgerType 返回当前待确认类型对应的正式账单类型。
+  getSelectedLedgerType(): RecordType {
+    return PendingRecordService.getLedgerRecordType(this.selectedType);
+  }
+
+  // getCurrentCategories 返回当前账单类型下可选分类。
+  getCurrentCategories(): CategoryModel[] {
+    return CategoryService.getCategoriesByType(this.categories, this.getSelectedLedgerType(), true);
+  }
+
+  // ensureCategoryForSelectedType 保证切换收入/退款时分类不会继续停留在支出分类。
+  ensureCategoryForSelectedType(): void {
+    let categories = this.getCurrentCategories();
+    let exists = false;
+    categories.forEach((category: CategoryModel) => {
+      if (category.id === this.selectedCategoryId) {
+        exists = true;
+      }
+    });
+    if (!exists && categories.length > 0) {
+      this.selectedCategoryId = categories[0].id;
+    }
+  }
+
+  // changeSelectedType 切换待确认账单类型并同步分类集合。
+  changeSelectedType(type: PendingRecordType): void {
+    this.selectedType = type;
+    this.ensureCategoryForSelectedType();
+  }
+
   // getSelectedCategory 返回当前选择分类。
   getSelectedCategory(): CategoryModel {
-    return CategoryService.getCategoryById(this.categories, this.selectedCategoryId, RecordType.Expense);
+    return CategoryService.getCategoryById(this.categories, this.selectedCategoryId, this.getSelectedLedgerType());
   }
 
   // getSelectedDateText 返回当前选择日期。
@@ -157,7 +188,7 @@ struct ConfirmPendingRecordPage {
       .borderRadius(17)
       .backgroundColor(this.selectedType === type ? AppTheme.colors.primaryOrange : AppTheme.colors.lightOrangeBackground)
       .onClick(() => {
-        this.selectedType = type;
+        this.changeSelectedType(type);
       });
   }
 
@@ -273,7 +304,7 @@ struct ConfirmPendingRecordPage {
               .width('100%')
               .margin({ bottom: 8 });
             Grid() {
-              ForEach(CategoryService.getCategoriesByType(this.categories, RecordType.Expense, true), (category: CategoryModel) => {
+              ForEach(this.getCurrentCategories(), (category: CategoryModel) => {
                 GridItem() {
                   this.categoryCell(category);
                 }
