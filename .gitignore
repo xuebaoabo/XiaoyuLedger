@@ -3,9 +3,14 @@
 oh_modules/
 build/
 entry/build/
+entry/.preview/
+.appanalyzer/
 *.hap
 *.hsp
 *.app
+*.log
+.DS_Store
+local.properties
 cert/
 entry/agconnect-services.json
 entry/src/main/resources/rawfile/agconnect-services.json
