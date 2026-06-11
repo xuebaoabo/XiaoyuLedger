@@ -18,6 +18,8 @@ export enum CloudSyncEntityType {
   RecordTemplate = 'record_template',
   RecurringRecord = 'recurring_record',
   ThemeSettings = 'theme_settings',
+  PendingRecord = 'pending_record',
+  SmartBookkeepingSettings = 'smart_bookkeeping_settings',
   PayloadChunk = 'payload_chunk'
 }
 
